@@ -1,6 +1,6 @@
 // WU-0014 (Wunsch Herbert 28.10.2026): Kachel-Katalog „＋ Kachel · Übersicht/Auswertung“ – Größenknöpfe mittig und
 // sichtbar, welche Kacheln schon eingebaut sind (Zeile und Größenknopf hervorgehoben).
-// Baut mockups/katalog-markiert.html: node mockups/quelle/katalog-markiert.js
+// Baut mockups/katalog-markiert.html: node mockups/quelle/archiv/katalog-markiert.js
 // prüfen: node mockups/quelle/vorschau/pruefen.cjs mockups/katalog-markiert.html   ·   Bilder: … --bilder <ordner>
 //
 // Heute: S/M/L-Knöpfe (.kk-tr-gr button) ohne festes Maß und ohne Ausrichtung – der Buchstabe sitzt nicht mittig;
@@ -12,7 +12,7 @@
 // Gewählte Größe (Zeile offen) bleibt wie heute voll Amber – „eingebaut“ ist schwächer (A getönt, B Rand).
 // Daten: eingebaut = was die Seite in kkListe(ort) hat (Übersicht: KK_START b-kosten M, b-gespart M, h-wann M;
 // Auswertung: Vorlage „Mischform“), wahlweise mit zusätzlichen Kacheln für den Fall „2× eingebaut“.
-const rahmen = require('./rahmen');
+const rahmen = require('../rahmen');
 
 /* Läuft nur im Browser (als Text eingesetzt, Node führt es nie aus) */
 function browser(R) {

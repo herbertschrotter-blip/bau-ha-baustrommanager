@@ -303,7 +303,7 @@ function browser(R) {
   R.abschnitt({ ansicht: 'uebersicht', wann: () => !m15gebaut && G.fehlt !== false, nach: () => fehltKarte() });
 
   /* ================= Container-Ansicht: Kennzahlen springen gefiltert in die Auswertung (M13) ================= */
-  const auswertungFilter = () => { G.aw = { ...G.aw, filter: 'Poliercontainer' }; for (const q of R.P()) { q.s.sheet = null; hpAn(q); q.gehe('auswertung'); } };
+  const auswertungFilter = () => { G.aw = { ...G.aw, filter: 'Poliercontainer' }; for (const q of R.P()) { q.s.sheet = null; q.gehe('auswertung'); } };
   R.abschnitt({ ansicht: 'container', wann: p => p.b && p.b.id === BID, nach: () => html`<button class="glas-panel zeile or-aw-link" @click=${auswertungFilter}><span>📊 Mehr zu diesem Container in der Auswertung</span>${R.marke}<span class="leise">gefiltert ›</span></button>` });
 
   /* ================= Auswertung (M13/M14): eine Zeitraumleiste, feste Abschnitte ================= */
@@ -330,7 +330,6 @@ function browser(R) {
   // Die echte Karte „Heizperiode“ (heizperiode.js) aus der bisherigen Auswertung holen – die Seite zeichnet sie wie heute
   const findeVorlage = (t, m) => { if (!t || typeof t !== 'object') return null; if (Array.isArray(t)) { for (const x of t) { const r = findeVorlage(x, m); if (r) return r; } return null; }
     if (Array.isArray(t.strings) && t.strings.join('').includes(m)) return t; return Array.isArray(t.values) ? findeVorlage(t.values, m) : null; };
-  const hpAn = q => { const x = q.awAuswahl().find(y => y.k === 'hochrechnung'); if (x && !x.an) { x.an = true; return true; } return false; };
   const ordnung = () => G.aw.reihe || ABSCHN.map(x => x[0]);
   const schiebe = (k, d) => { const L = [...ordnung()], i = L.indexOf(k); L.splice(i, 1); L.splice(i + d, 0, k); G.aw.reihe = L; neu(); };
 
@@ -694,7 +693,7 @@ code { font-family: ui-monospace, monospace; font-size: 12px; }
       else if (z.startsWith('cn-')) { q.gehe('uebersicht'); if (z === 'cn-fremd') { G.cn.eigen = false; G.cn.nummer = 2; } if (z === 'cn-belegt') G.cn.nummer = 3; q.s.sheet = CN_SHEET(); }
       else if (z === 'heizung') q.gehe('heizung');
       else if (z === 'grundlagen') zuGrundlagen(q);
-      else if (z.startsWith('aw')) { hpAn(q); q.gehe('auswertung'); if (z === 'aw-vorjahr') G.aw.vergl = 'vorjahr'; if (z === 'aw-ohne') G.aw.vergl = 'ohne'; if (z === 'aw-filter') G.aw.filter = 'Poliercontainer'; if (z === 'aw-heute') G.aw.vergl = ''; if (z === 'aw-tag') { G.aw.zr = 'tag'; G.aw.vergl = ''; } if (z === 'aw-wetter-band') G.aw.wd = { art: 'band', au: 'tag', fuer: 'gestapelt', wahl: null }; if (z === 'aw-wetter-hp') { G.aw.zr = 'hp'; G.aw.vergl = ''; G.aw.wd = { art: 'zeit', au: 'woche', fuer: 'gestapelt', wahl: null }; } if (z === 'aw-wetter-container') G.aw.wd = { art: 'zeit', au: 'tag', fuer: 'Poliercontainer', wahl: 17 }; if (z === 'aw-anordnung') { G.aw.anord = true; G.aw.aus = ['geraete']; } }
+      else if (z.startsWith('aw')) { q.gehe('auswertung'); if (z === 'aw-vorjahr') G.aw.vergl = 'vorjahr'; if (z === 'aw-ohne') G.aw.vergl = 'ohne'; if (z === 'aw-filter') G.aw.filter = 'Poliercontainer'; if (z === 'aw-heute') G.aw.vergl = ''; if (z === 'aw-tag') { G.aw.zr = 'tag'; G.aw.vergl = ''; } if (z === 'aw-wetter-band') G.aw.wd = { art: 'band', au: 'tag', fuer: 'gestapelt', wahl: null }; if (z === 'aw-wetter-hp') { G.aw.zr = 'hp'; G.aw.vergl = ''; G.aw.wd = { art: 'zeit', au: 'woche', fuer: 'gestapelt', wahl: null }; } if (z === 'aw-wetter-container') G.aw.wd = { art: 'zeit', au: 'tag', fuer: 'Poliercontainer', wahl: 17 }; if (z === 'aw-anordnung') { G.aw.anord = true; G.aw.aus = ['geraete']; } }
       else if (z.startsWith('bsd-')) { G.echteAw = true; if (z === 'bsd-laufend') zuDetail(q); if (z === 'bsd-verlauf') { q.s.vlReiter = 'bs'; q.s.vlArt = 'karten'; q.gehe('verlauf'); } if (z === 'bsd-auswertung') { q.gehe('auswertung'); q.awDetail('abrechnung'); } }
       else if (z === 'container') q.containerOeffnen(BID);
       await q.neuZeichnen();

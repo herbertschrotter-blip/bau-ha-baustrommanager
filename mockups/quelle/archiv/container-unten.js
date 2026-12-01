@@ -1,5 +1,5 @@
 // Vorschlag „Container unten aufräumen“ (AN-0018) und „Kachel Hochrechnung L mit Linien“ (AN-0023) auf Basis des Master-Mockups.
-// Baut mockups/container-unten.html: node mockups/quelle/container-unten.js   ·   Bilder: node mockups/quelle/container-unten.js --bilder <ordner>
+// Baut mockups/container-unten.html: node mockups/quelle/archiv/container-unten.js   ·   Bilder: node mockups/quelle/archiv/container-unten.js --bilder <ordner>
 //
 // ===== AN-0018 (Herbert, Container 001_C_POL): „Der untere Bereich ab ‚Geräte‘ gehört aufgeräumt und neu designt, und zwar
 // ganz. Lernen, Tür und Kleidung brauchen wir sowieso nicht mehr, weil sie ja im Kopf als Chip angezeigt werden, oder? Und der
@@ -65,7 +65,7 @@
 // DATEN: A.hochrechnung (unverändert): reihe [Tag, tatsächlich, mit, unten, oben, ohne] (kWh aufsummiert), bisher_eur, mit_eur,
 //   unten_eur, oben_eur, ohne_eur, ohne_kwh, gespart_eur, ohne_hinweis. Die Seite rechnet nur Pixel. Im Bau: diagramm() aus
 //   heizperiode.js exportieren und mit Breite/„kompakt“ aufrufen statt sie zu kopieren (eine Zeichenfunktion).
-const rahmen = require('./rahmen');
+const rahmen = require('../rahmen');
 
 /* Läuft nur im Browser (als Text eingesetzt, Node führt es nie aus) */
 function browser(R) {

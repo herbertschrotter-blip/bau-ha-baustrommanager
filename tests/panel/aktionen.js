@@ -66,8 +66,7 @@ function aktion(p, roh) {
       case 'np-pruefen': return p.npPruefen();
       case 'test-meldung': return p.testMeldung();
       case 'bsz-speichern': return p.zeitraumBsSpeichern();
-      case 'aw-an': return p.awAn(+ds.i);
-      case 'aw-weg': return p.kkWeg(ds.ort || 'aw', +ds.i);
+      case 'aw-weg': return p.kkWeg(ds.ort || 'ue', +ds.i);
       case 'kk-plus': return p.kkPlus(ds.ort);
       case 'sp-neu': return p.preisNeu();
       case 'sp-speichern': return p.preisSpeichern();
@@ -80,9 +79,6 @@ function aktion(p, roh) {
       case 'sg-vergessen': return p.gefuehlVergessen();
       case 'kk-dia': return p.kkDiaUm(ds.ort, +ds.i);
       case 'kk-auf': return p.kkAufI(ds.ort, +ds.i);
-      case 'aw-stufe': return p.awStufeWahl(+ds.i, ds.v);
-      case 'aw-hoch': case 'aw-runter': return p.awVerschieben(+ds.i, +ds.i + (a === 'aw-hoch' ? -1 : 1));
-      case 'aw-vorlage': return p.awVorlageWahl(ds.v);
       case 'c-soll': return p.sollSchritt(b, +ds.d);
       case 'cvd': S.cvd = ds.v; return neu();
       case 'g-aktiv': return p.geraetAktiv(b, +ds.i);

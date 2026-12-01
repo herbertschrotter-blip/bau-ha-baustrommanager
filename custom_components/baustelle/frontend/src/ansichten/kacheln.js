@@ -7,7 +7,7 @@ import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { de, esc, stdMin, zahl } from '../hilfen.js';
 import { BEREICH_FARBEN } from '../symbole.js';
 import { funke, kkBalken } from '../diagramme.js';
-import { AW_VORLAGEN, KK, KK_BEREICHE, KK_GROESSE } from '../kacheln-daten.js';
+import { KK, KK_BEREICHE, KK_GROESSE } from '../kacheln-daten.js';
 import { schalterVorlage } from './allgemein.js';
 
 const roh = v => unsafeHTML(String(v ?? ''));   // Werte der Kachel-Daten enthalten teils Auszeichnung (z. B. ▲ %)
@@ -41,7 +41,7 @@ function vergleich(p, x, i, ort, c) {
 
 /* Preis simulieren: mit einem anderen Strompreis gerechnet (Werte der Integration) */
 function preis(p, x, i, ort, c) {
-  const sim = p.simPreis(), A2 = p.awDaten(c.z, c.v, ort === 'aw' ? p.s.awScope || 'diese' : 'diese', p.d, sim), S2 = (A2 && A2.summen) || {}, S = c.S;
+  const sim = p.simPreis(), A2 = p.awDaten(c.z, c.v, 'diese', p.d, sim), S2 = (A2 && A2.summen) || {}, S = c.S;
   const echt = S.eur, simE = S2.eur, kwh = S.kwh, diff = zahl(simE) && zahl(echt) ? simE - echt : null, gr = x.st, k = kopf('🧮', 'Preis simulieren');
   const knopfSim = (dd, t, label) => html`<button class="glas-panel chip" data-d=${dd} aria-label=${label} @click=${e => { e.stopPropagation(); return p.spSim(dd); }}>${t}</button>`;
   const regler = html`<div class="sp-sim">${knopfSim(-0.01, '−', 'Preis niedriger')}<b>${de(sim, 2)} €</b>${knopfSim(0.01, '+', 'Preis höher')}</div>`;
@@ -56,7 +56,7 @@ function preis(p, x, i, ort, c) {
   return huelle(p, x, i, ort, gr, inhalt, 'antippen: Auswertung mit diesem Preis');
 }
 
-/** Eine Kachel S/M/L; ort 'ue' | 'aw' | 'kat' (Vorschau im Katalog, nicht antippbar) */
+/** Eine Kachel S/M/L; ort 'ue' | 'kat' (Vorschau im Katalog, nicht antippbar) */
 export function kachelVorlage(p, x, i, ort, c) {
   if (KK[x.k] && KK[x.k].je === 'v') return vergleich(p, x, i, ort, c);
   if (x.k === 'b-preis') return preis(p, x, i, ort, c);
@@ -76,7 +76,7 @@ export function kachelVorlage(p, x, i, ort, c) {
   return huelle(p, x, i, ort, gr, inhalt, `${p.kkName(x)} – antippen öffnet die Ansicht`);
 }
 
-/** Raster mit Layout (ziehen, Größe, ✕, 📈) – Übersicht und Auswertung gleich; teile = [{ x, i, inhalt }].
+/** Raster mit Layout (ziehen, Größe, ✕, 📈) der Übersicht; teile = [{ x, i, inhalt }].
     data-ort/data-i/data-zug lesen die Griffe beim Ziehen (zugStart) – kein Klick-Ereignisweg */
 export function rasterVorlage(p, ort, teile, layout) {
   return html`<div class="aw-raster ${layout ? 'layout' : ''}" data-ort=${ort}>${teile.map(({ x, i, inhalt }) => html`<div class="aw-frei-s ${p.s.kkFrisch === `${ort}:${x.k}:${x.id || ''}` ? 'kk-frisch' : ''}" data-i=${i} style="--w:${x.w};--h:${x.h}"><div class="aw-inhalt">${inhalt}</div>
@@ -99,36 +99,33 @@ export function bereichVorlage(p) {
 
 /* ---- Katalog (Einblendung „kk-katalog“): Suche mit Filter-Chips, Schnellknöpfe S/M/L, Auswahl mit Vorschau ---- */
 function wahlVergleich(p, s, e) {
-  const B = p.d.bereiche.filter(b => !b.pumpe), ort = s.ort === 'aw' ? 'Auswertung' : 'Übersicht', z = () => p.neuZeichnen();
+  const B = p.d.bereiche.filter(b => !b.pumpe), z = () => p.neuZeichnen();
   s.ids = (s.ids || B.slice(0, 2).map(b => b.id)).filter(id => B.some(b => b.id === id)); s.zr ||= 'Tag'; s.vgArt ||= 'balken';
   if (!['S', 'M', 'L'].includes(s.st)) s.st = 'M';
   const um = id => { const j = s.ids.indexOf(id);   // 2 bis 4 Container
     if (j >= 0) { if (s.ids.length <= 2) return p.toast('Mindestens 2 Container'); s.ids.splice(j, 1); } else { if (s.ids.length >= 4) return p.toast('Höchstens 4 Container'); s.ids.push(id); }
     return z(); };
   return html`<div class="kk-wahl"><div class="gruppe-t">Container · 2 bis 4 wählen</div><div class="vb-wer vg-chips">${B.map(b => html`<button data-id=${b.id} class=${s.ids.includes(b.id) ? 'on' : ''} @click=${() => um(b.id)}><i style="background:${fb(b)}"></i>${b.name}</button>`)}</div>
-      ${s.ort === 'aw' ? html`<div class="leise">Zeitraum: der gewählte der Auswertung</div>` : html`<div class="gruppe-t">Zeitraum</div><div class="seg">${[['Tag', 'heute'], ['Woche', 'diese Woche'], ['Monat', 'dieser Monat']].map(([k, t]) => html`<button data-v=${k} class=${s.zr === k ? 'on' : ''} @click=${() => { s.zr = k; z(); }}>${t}</button>`)}</div>`}
+      <div class="gruppe-t">Zeitraum</div><div class="seg">${[['Tag', 'heute'], ['Woche', 'diese Woche'], ['Monat', 'dieser Monat']].map(([k, t]) => html`<button data-v=${k} class=${s.zr === k ? 'on' : ''} @click=${() => { s.zr = k; z(); }}>${t}</button>`)}</div>
       <div class="gruppe-t">Größe</div><div class="seg">${KK_GROESSE.map(([g, t, m]) => html`<button data-v=${g} class=${s.st === g ? 'on' : ''} @click=${() => { s.st = g; z(); }}>${t} · ${m}</button>`)}</div>
       ${s.st === 'L' ? html`<div class="zeile kk-sw"><div><span>mit Diagramm</span><div class="leise">aus: Tabelle kWh, €, mehr als der sparsamste, Heizzeit, kWh je Stunde</div></div>${schalterVorlage(s.dia, () => { s.dia = !s.dia; z(); }, 'vor-ort')}</div>
         ${s.dia ? html`<div class="seg">${[['balken', '▮▮ Balken'], ['linien', '〰 Linien']].map(([k, t]) => html`<button data-v=${k} class=${s.vgArt === k ? 'on' : ''} @click=${() => { s.vgArt = k; z(); }}>${t}</button>`)}</div>` : nothing}` : nothing}
       <div class="gruppe-t">Vorschau</div><div class="aw-raster kk-vorschau"><div class="aw-frei-s" style="--w:${s.st === 'S' ? 1 : 2};--h:${s.st === 'L' ? 2 : 1}"><div class="aw-inhalt">${kachelVorlage(p, { k: e.k, ids: s.ids, zr: s.zr, st: s.st, dia: s.dia, art: s.vgArt }, 0, 'kat', p.kkCtx(s.ort))}</div></div></div>
-      <button class="knopf amber" ?disabled=${s.ids.length < 2} @click=${() => p.kkHinzu(s)}>Zur ${ort} hinzufügen</button></div>`;
+      <button class="knopf amber" ?disabled=${s.ids.length < 2} @click=${() => p.kkHinzu(s)}>Zur Übersicht hinzufügen</button></div>`;
 }
 
 function wahl(p, s, e) {
   if (e.je === 'v') return wahlVergleich(p, s, e);   // WU-0017
-  const opts = e.je ? p.kkWahlListe(e.k) : [], ort = s.ort === 'aw' ? 'Auswertung' : 'Übersicht', z = () => p.neuZeichnen();
+  const opts = e.je ? p.kkWahlListe(e.k) : [], z = () => p.neuZeichnen();
   if (e.je && !opts.some(b => b.id === s.id)) s.id = opts[0] && opts[0].id;
   if (!e.stufen.some(q => q[0] === s.st)) s.st = (e.stufen.find(q => q[0] === 'M') || e.stufen[0])[0];
-  if (e.baustein) { const x = p.awAuswahl().find(y => y.k === e.k);
-    return html`<div class="kk-wahl"><div class="gruppe-t">Größe</div><div class="seg">${e.stufen.map(([g, w, h]) => html`<button data-v=${g} class=${s.st === g ? 'on' : ''} @click=${() => { s.st = g; z(); }}>${g} · ${w}×${h}</button>`)}</div>
-        ${x && x.an ? html`<div class="leise">ist schon in der Auswertung – „Hinzufügen“ stellt nur die Größe um</div>` : nothing}<button class="knopf amber" @click=${() => p.kkHinzu(s)}>Zur Auswertung hinzufügen</button></div>`; }
   return html`<div class="kk-wahl">
       ${e.je ? html`<div class="gruppe-t">${e.je === 'p' ? 'Schacht' : 'Container'}${e.je === 'f' ? ' · nur mit Fühler' : ''}</div><div class="vb-wer">${opts.map(b => html`<button data-id=${b.id} class=${b.id === s.id ? 'on' : ''} @click=${() => { s.id = b.id; z(); }}><i style="background:${fb(b)}"></i>${b.name}</button>`)}</div>` : nothing}
       <div class="gruppe-t">Größe</div><div class="seg">${KK_GROESSE.map(([g, t, m]) => html`<button data-v=${g} class=${s.st === g ? 'on' : ''} @click=${() => { s.st = g; z(); }}>${t} · ${m}</button>`)}</div>
       <div class="leise">${{ S: 'Symbol und eine Zahl', M: 'Zahl, Vergleich und Mini-Verlauf', L: s.dia ? 'mit Diagramm' : 'vier Kennzahlen statt Diagramm' }[s.st]}</div>
       ${s.st === 'L' ? html`<div class="zeile kk-sw"><div><span>mit Diagramm</span><div class="leise">aus: vier Kennzahlen statt Diagramm</div></div>${schalterVorlage(s.dia, () => { s.dia = !s.dia; z(); }, 'vor-ort')}</div>` : nothing}
       <div class="gruppe-t">Vorschau</div><div class="aw-raster kk-vorschau"><div class="aw-frei-s" style="--w:${s.st === 'S' ? 1 : 2};--h:${s.st === 'L' ? 2 : 1}"><div class="aw-inhalt">${kachelVorlage(p, { k: e.k, id: s.id, st: s.st, dia: s.dia }, 0, 'kat', p.kkCtx(s.ort))}</div></div></div>
-      <button class="knopf amber" @click=${() => p.kkHinzu(s)}>Zur ${ort} hinzufügen</button></div>`;
+      <button class="knopf amber" @click=${() => p.kkHinzu(s)}>Zur Übersicht hinzufügen</button></div>`;
 }
 
 function treffer(p, s) {
@@ -146,17 +143,16 @@ function treffer(p, s) {
   return html`<div class="leise">${L.length} ${L.length === 1 ? 'Kachel' : 'Kacheln'}</div>${L.map(e => { const on = s.k === e.k, D = an.filter(x => x.k === e.k), st = new Set(D.map(x => x.st));
       const je = D.length && e.je && e.je !== 'v' ? wer(e, D).join(' · ') : '';
       return html`<div class="kk-tr-zeile ${on ? 'on' : ''} ${D.length ? 'kk-drin' : ''}" data-k=${e.k} role="button" tabindex="0" @click=${() => zeile(e)}><span class="kk-z-ic">${e.ic}</span><div class="kk-z-t"><b>${markiere(e.name)}</b>${je ? html`<span class="kk-tr-wer">${je}</span>` : nothing}<div class="leise">${bt(e.ber)} · ${markiere(e.text)}</div></div>
-        <span class="kk-tr-gr">${e.stufen.map(([g]) => html`<button data-v=${g} class="${on && s.st === g ? 'on' : ''} ${st.has(g) ? 'kk-gr-drin' : ''}" title=${st.has(g) ? 'schon eingebaut in dieser Größe' : nothing} @click=${groesse(e, g)}>${g}</button>`)}</span></div>${on ? html`${D.length && !e.baustein ? html`<div class="leise kk-offen-hin">schon ${D.length > 1 ? `${D.length}× ` : ''}eingebaut (${wer(e, D).join(', ')}) – „Hinzufügen“ legt eine weitere an</div>` : nothing}${wahl(p, s, e)}` : nothing}`; })}`;
+        <span class="kk-tr-gr">${e.stufen.map(([g]) => html`<button data-v=${g} class="${on && s.st === g ? 'on' : ''} ${st.has(g) ? 'kk-gr-drin' : ''}" title=${st.has(g) ? 'schon eingebaut in dieser Größe' : nothing} @click=${groesse(e, g)}>${g}</button>`)}</span></div>${on ? html`${D.length ? html`<div class="leise kk-offen-hin">schon ${D.length > 1 ? `${D.length}× ` : ''}eingebaut (${wer(e, D).join(', ')}) – „Hinzufügen“ legt eine weitere an</div>` : nothing}${wahl(p, s, e)}` : nothing}`; })}`;
 }
 
-/** Einblendung „kk-katalog“ (Übersicht und Auswertung) */
+/** Einblendung „kk-katalog“ (Übersicht) */
 export function katalogEinblendung(p, s) {
   const z = () => p.neuZeichnen(), chip = (an, t, fn) => html`<button class="kk-chip ${an ? 'on' : ''}" @click=${() => { fn(); s.k = null; z(); }}>${t}</button>`;
-  return html`<div class="griff"></div><div class="kk-kat kk-such"><h3>＋ Kachel · ${s.ort === 'aw' ? 'Auswertung' : 'Übersicht'}</h3>
+  return html`<div class="griff"></div><div class="kk-kat kk-such"><h3>＋ Kachel · Übersicht</h3>
       <input type="search" data-f="q" placeholder="Suchen – z. B. Kosten, Temperatur, Pumpe" value=${s.q || ''} .value=${live(s.q || '')} autocomplete="off" @input=${e => { s.q = e.target.value; s.k = null; z(); }}>
-      <div class="kk-chips">${[['alle', 'Alle'], ...KK_BEREICHE.filter(([k]) => k !== 'auswertung' || s.ort === 'aw')].map(([k, t]) => chip((s.f || 'alle') === k, t, () => { s.f = k; }))}
+      <div class="kk-chips">${[['alle', 'Alle'], ...KK_BEREICHE].map(([k, t]) => chip((s.f || 'alle') === k, t, () => { s.f = k; }))}
         ${chip(s.nurJe, 'je Container', () => { s.nurJe = !s.nurJe; })}${chip(s.nurEur, '€', () => { s.nurEur = !s.nurEur; })}</div>
       <div class="kk-treffer">${treffer(p, s)}</div>
-      ${s.ort === 'aw' ? html`<details class="kk-vorlagen"><summary>Vorlage laden</summary><div class="aw-vorlagen-k">${Object.entries(AW_VORLAGEN).map(([k, [t]]) => html`<button class="glas-panel chip" data-v=${k} @click=${() => p.awVorlageWahl(k)}>${t}</button>`)}</div></details>` : nothing}
       <button class="knopf" @click=${() => p.schliessen()}>Schließen</button></div>`;
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.207] – 2026-12-01
+
+- Entfernt: Reste der alten **Auswertung aus Bausteinen** (Vorlagen, Bausteine anpassen und verschieben), die seit den
+  Reitern (0.8.204) nicht mehr zu sehen waren, dazu unter Einstellungen › Ansicht der Knopf „Auswertung auf Vorschlag
+  zurücksetzen“, der nichts mehr bewirkte. Die Kacheln auf der Übersicht bleiben, wie sie sind.
+
 ## [0.8.206] – 2026-11-27
 
 - Geändert (UI-Bericht M16, Mockup `mockups/kontaktwahl.html`, abgenommen 27.11.2026): **Wahl mit Suche überall**, wo eine

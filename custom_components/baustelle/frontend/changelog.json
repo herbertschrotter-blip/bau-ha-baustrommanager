@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.8.207",
+    "datum": "2026-12-01",
+    "punkte": [
+      "Entfernt: Reste der alten **Auswertung aus Bausteinen** (Vorlagen, Bausteine anpassen und verschieben), die seit den Reitern (0.8.204) nicht mehr zu sehen waren, dazu unter Einstellungen › Ansicht der Knopf „Auswertung auf Vorschlag zurücksetzen“, der nichts mehr bewirkte. Die Kacheln auf der Übersicht bleiben, wie sie sind."
+    ]
+  },
+  {
     "version": "0.8.206",
     "datum": "2026-11-27",
     "punkte": [

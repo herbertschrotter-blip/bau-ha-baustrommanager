@@ -5,7 +5,7 @@
    Bedienung: baustelle/setzen|aktion|liste|protokoll|meldung(en) (api §2) und die HA-Standardwege
    (Subentry-/Options-Dialoge, calendar/event/*, Diagnose). Gerechnet wird in der Integration, nicht hier.
    ========================================================================================= */
-import { AW_BAUSTEINE, AW_HOEHE, AW_SPEICHER, AW_VORLAGEN, KK, KK_JEDES, KK_SPEICHER, KK_START, ST_KACHEL, awStufe, awStufen } from './kacheln-daten.js';
+import { KK, KK_JEDES, KK_SPEICHER, KK_START, ST_KACHEL, kkStufe } from './kacheln-daten.js';
 import { ACHSE_TEXT, ARTEN, AUSNAHME, AUSN_LEGENDE, MODI, TAG_MIN, TEXT, TICKET_STATUS, WETTER_TEXT, WIEDER, illu, kwVon } from './tabellen.js';
 
 import { Himmel, himmelLauf, partikel, phaseAusSonne } from './himmel.js';
@@ -891,7 +891,6 @@ ${NUR_LESEN_SPERRE.map(x => `.nur-lesen ${x}`).join(', ')} { opacity: .45; filte
 .aw-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .aw-karte { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; border-radius: 18px; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
 .aw-karte span { font-size: 22px; } .aw-karte b { font-size: 15px; } .aw-karte small { color: var(--ink2); font-size: 12px; }
-.aw-vorlagen { margin-bottom: 12px; } .aw-vorlagen-k { display: flex; flex-wrap: wrap; gap: 8px; }
 .aw-wahl .zeile { gap: 12px; } .aw-wahl-k { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; } .aw-wahl-k .chip { min-width: 34px; justify-content: center; }
 .aw-gr { display: inline-flex; align-items: center; gap: 4px; } .aw-gr small { font-size: 11px; color: var(--ink2); } .aw-gr b { min-width: 14px; text-align: center; }
 @media (max-width: 700px) { .aw-raster { grid-template-columns: repeat(2, 1fr); } .aw-frei-s { grid-column: span min(var(--w), 2); }
@@ -1020,7 +1019,6 @@ ${NUR_LESEN_SPERRE.map(x => `.nur-lesen ${x}`).join(', ')} { opacity: .45; filte
 .kk-tr-leer { padding: 14px 4px; color: var(--ink2); font-size: 13px; }
 .kk-wahl { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; } .kk-wahl .vb-wer { display: flex; flex-wrap: wrap; gap: 6px; } .kk-wahl .vb-wer i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .kk-sw { padding: 4px 0; } .kk-vorschau { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-.kk-vorlagen summary { cursor: pointer; color: var(--blau); font-size: 14px; padding: 6px 2px; } .kk-vorlagen .aw-vorlagen-k { margin-top: 6px; }
 .tab-scroll { overflow-x: auto; } .je-geraet td, .je-geraet th { white-space: nowrap; padding-left: 8px; } .je-geraet td:first-child { white-space: normal; padding-left: 0; }
 /* 0.7.11 – Reiter Heizung als Kacheln (Mockup heizung-varianten.html, Variante A) */
 .hz-held { padding: 14px 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; cursor: pointer; }
@@ -1823,9 +1821,9 @@ class BaustellePanel extends LitElement {
   }
   warnungenProtokoll() { const S = this.s; S.verlauf = 'aktiv'; S.pfilter = 'warnung'; return this.gehe('verlauf'); }   // vorher case 'w-protokoll'
   stromRangAuf(id) { const o = this.s.srOffen ||= []; if (o.includes(id)) o.splice(o.indexOf(id), 1); else o.push(id); return this.neuZeichnen(); }   // vorher case 'sr-auf'
-  /* Kacheln (src/ansichten/kacheln.js, BSM-022 3f); die noch alte Auswertung nutzt sie über klick() */
+  /* Kacheln der Übersicht (src/ansichten/kacheln.js, BSM-022 3f) */
   kkAn(ort, i) { return this.kkListe(ort).filter(y => y.an)[i]; }
-  kkWeg(ort, i) { const Lg = this.kkListe(ort), x = Lg.filter(y => y.an)[i]; /* eine Liste: awAuswahl() liefert je Aufruf ein neues Array */ if (!x) return undefined; if (KK[x.k]) Lg.splice(Lg.indexOf(x), 1); else x.an = false; this.kkMerken(ort); return this.neuZeichnen(); }
+  kkWeg(ort, i) { const Lg = this.kkListe(ort), x = Lg.filter(y => y.an)[i]; if (!x) return undefined; Lg.splice(Lg.indexOf(x), 1); this.kkMerken(ort); return this.neuZeichnen(); }
   kkDiaUm(ort, i) { const x = this.kkAn(ort, i); if (!x) return undefined; x.dia = x.dia === false; this.kkMerken(ort); return this.neuZeichnen(); }
   vgArtUm(ort, i) { const x = this.kkAn(ort, i); if (!x) return undefined; x.art = x.art === 'linien' ? 'balken' : 'linien'; this.kkMerken(ort); return this.neuZeichnen(); }
   kkAufI(ort, i) { const x = this.kkAn(ort, i); return x ? this.kkAuf(x, ort) : undefined; }
@@ -1833,12 +1831,7 @@ class BaustellePanel extends LitElement {
   kkLayoutUm() { this.s.kkLayout = !this.s.kkLayout; return this.neuZeichnen(); }
   /* Auswertung (ansichten/auswertung.js, BSM-022 3f) */
   awDetail(k) { this.s.sheet = { art: 'aw-detail', k }; return this.neuZeichnen(); }
-  awBearbUmschalten() { const S = this.s; S.awBearb = !S.awBearb; S.awLayout = false; return this.neuZeichnen(); }
-  awLayoutUmschalten() { const S = this.s; S.awLayout = !S.awLayout; S.awBearb = false; return this.neuZeichnen(); }
-  awAn(i) { const x = this.awAuswahl()[i]; x.an = !x.an; this.awMerken(); return this.neuZeichnen(); }
   awScopeWahl(v) { const S = this.s; S.awScope = v; if (v === 'alle' && S.aw) { S.aw.filter = null; if (S.aw.wd) S.aw.wd.wahl = null; } S.aw.auswahl = this.quellen(S.aw, 'aw').map(q => q.id); return this.neuZeichnen(); }
-  awStufeWahl(i, v) { const x = this.awAuswahl()[i], st = awStufen(x.k).find(q => q[0] === v); if (!st) return undefined; Object.assign(x, { w: st[1], h: st[2], st: st[0] }); this.awMerken(); return this.neuZeichnen(); }
-  awVerschieben(i, j) { const Lg = this.awAuswahl(); if (j < 0 || j >= Lg.length) return undefined; [Lg[i], Lg[j]] = [Lg[j], Lg[i]]; this.awMerken(); return this.neuZeichnen(); }   // ↑ = (i, i − 1), ↓ = (i, i + 1)
   simUmschalten() { this.s.awSim = !this.s.awSim; return this.neuZeichnen(); }
   /* M13/M14: Vergleich, Filter, Anordnung (aw_reihe/aw_aus in der Integration) */
   awVergleich(v) { this.s.aw.vergleich = v; return this.neuZeichnen(); }
@@ -2188,7 +2181,6 @@ class BaustellePanel extends LitElement {
   testMeldung() { return this.aktion('test_meldung', {}).then(r => { if (r && r.an) this.toast(r.an.length ? `Test-Nachricht an ${r.an.join(', ')} gesendet` : 'Kein Empfänger – bitte unter Meldungen wählen'); }); }
   berichtSenden() { const art = this.d.e.bericht === 'monat' ? 'monat' : 'woche'; return this.aktion('bericht_senden', { art }, `Bericht für ${art === 'monat' ? 'den Vormonat' : 'die Vorwoche'} gesendet`); }
   mailSetzen(v) { return this.setzen(PFAD.mail, String(v).trim(), 'Gespeichert'); }
-  awVorlageWahl(v) { const S = this.s; this.awVorlage(v); if (S.sheet && S.sheet.art === 'kk-katalog') S.sheet = null; this.neuZeichnen(); return this.toast(`Vorlage „${AW_VORLAGEN[v][0]}“ übernommen`); }
   /* Reiter Heizung (src/ansichten/heizung.js, BSM-022 3d); Einstellungen und Einblendungen nutzen sie über klick() */
   automatikUmschalten() { const e = this.d.e; return this.setzen(['automatik'], !e.auto, !e.auto ? 'Automatik ein' : 'Automatik aus – Geräte bleiben, wie sie sind'); }
   hzAuf(k) { this.s.sheet = { art: 'hz', k }; return this.neuZeichnen(); }
@@ -2645,48 +2637,29 @@ class BaustellePanel extends LitElement {
       ...(p.eigene || []).map(f => `nur ${uhr(f[0])}–${uhr(f[1])} geheizt (eigenes Fenster, ohne Vor-/Nachheizen)`)].join(' · ');
   }
   /* ---- Auswertung ---- */
-  /* ============ Auswertung aus Bausteinen (WU-0005): Vorlagen, Anpassen, Layout mit Ziehen – gemerkt je Browser ============ */
-  awAuswahl() {
-    if (!this.s.awListe) { let l = null; try { l = JSON.parse(localStorage.getItem(AW_SPEICHER) || 'null'); } catch (e) { l = null; }
-      if (!Array.isArray(l)) this.awVorlage('misch', false);
-      else { const bekannt = l.filter(x => x && (AW_BAUSTEINE[x.k] || KK[x.k])).map(x => ({ k: x.k, an: !!x.an, ...(KK[x.k] ? { id: x.id, dia: x.dia, ids: x.ids, zr: x.zr, art: x.art } : {}), w: Math.min(4, Math.max(1, +x.w || 2)), h: Math.min(6, Math.max(1, +x.h || 2)) }));
-        this.s.awListe = [...bekannt, ...Object.keys(AW_BAUSTEINE).filter(k => !bekannt.some(x => x.k === k)).map(k => ({ k, an: false, w: 4, h: AW_HOEHE[k] || 2 }))]; } }
-    this.s.awListe = this.s.awListe.map(x => x.st ? x : this.awGross(x));
-    return this.s.awListe;
-  }
-  awVorlage(name, merken = true) {
-    const v = AW_VORLAGEN[name][1], rest = Object.keys(AW_BAUSTEINE).filter(k => !v.some(x => x[0] === k));
-    this.s.awListe = [...v.map(([k, w, h]) => ({ k, an: true, w, h })), ...rest.map(k => ({ k, an: false, w: 4, h: AW_HOEHE[k] || 2 }))].map(x => this.awGross(x));
-    if (merken) this.awMerken();
-  }
-  awGross(x) { const st = awStufe(x.k, x.w, x.h); return { ...x, w: st[1], h: st[2], st: st[0] }; }   // FE-0006: immer auf eine Stufe
-  awMerken() { try { localStorage.setItem(AW_SPEICHER, JSON.stringify(this.s.awListe)); } catch (e) { /* egal */ } }
   /* „Was fällt auf“: die Integration wählt aus (logik/auswertung.erkenntnisse), die Seite macht nur den Text */
   /* FE-0006: Verbrauch als Kachel – gestapelt je Container/Baustelle oder Firma (quellen wie das große Diagramm), füllt die Kachel */
   /* ============ WU-0014: Kachel-Katalog – Kacheln S/M/L auf Übersicht ('ue', eigene Liste je Browser) und Auswertung ('aw', im Raster der Bausteine) ============ */
   kkListe(ort) {
-    if (ort !== 'ue') return this.awAuswahl();
     if (!this.s.kkUe) { let l = null; try { l = JSON.parse(localStorage.getItem(KK_SPEICHER) || 'null'); } catch (e) { l = null; }
       this.s.kkUe = (Array.isArray(l) ? l.filter(x => x && KK[x.k]) : KK_START).map(x => this.kkGross({ k: x.k, id: x.id, dia: x.dia, ids: x.ids, zr: x.zr, art: x.art, an: true }, x.st)); }
     return this.s.kkUe;
   }
-  kkGross(x, st) { const g = awStufen(x.k).find(q => q[0] === st) || awStufe(x.k, x.w || 2, x.h || 1); return { ...x, w: g[1], h: g[2], st: g[0] }; }
+  kkGross(x, st) { const g = ST_KACHEL.find(q => q[0] === st) || kkStufe(x.w || 2, x.h || 1); return { ...x, w: g[1], h: g[2], st: g[0] }; }
   kkMerken(ort) {
-    if (ort !== 'ue') return this.awMerken();
     try { localStorage.setItem(KK_SPEICHER, JSON.stringify(this.s.kkUe.map(({ k, id, dia, st, ids, zr, art }) => ({ k, id, dia, st, ids, zr, art })))); } catch (e) { /* egal */ }
   }
-  kkName(x) { if (AW_BAUSTEINE[x.k]) return AW_BAUSTEINE[x.k][0];
+  kkName(x) {
     if (KK[x.k] && KK[x.k].je === 'v') return `${KK[x.k].name}${(x.ids || []).length ? ` · ${x.ids.map(id => (this.d.bereiche.find(b => b.id === id) || { name: id }).name).join(' / ')}` : ''}`;
     const e = KK[x.k], b = e && e.je ? this.kkB(x) : null; return e ? `${e.name}${b ? ` · ${b.name}` : ''}` : x.k; }
   kkWahlListe(k) { const e = KK[k], B = this.d.bereiche; return !e || !e.je ? [] : e.je === 'p' ? B.filter(b => b.pumpe) : B.filter(b => !b.pumpe && (e.je !== 'f' || b.fuehler)); }
   kkB(x) { const L = this.kkWahlListe(x.k); return L.find(b => b.id === x.id) || L[0] || null; }
   /* Zeitraum und Werte: in der Auswertung der gewählte Zeitraum (auch für Container), auf der Übersicht Baustelle = dieser Monat, Container = heute */
   kkCtx(ort) {
-    if (ort === 'aw') { const z = this.s.aw.zeitraum, v = this.zrV('aw'), A = this.awDaten(z, v); return { ort, A, S: (A && A.summen) || {}, z, v, zc: z, vc: v }; }
     const A = this.awDaten('Monat', 0, 'diese'); return { ort, A, S: (A && A.summen) || {}, z: 'Monat', v: 0, zc: 'Tag', vc: 0 };
   }
   kkSumme(c) {   // Verbrauch der Baustelle (bzw. aller laufenden) je Stunde/Tag/Monat – Statistik der Energie-Sensoren
-    const L = c.ort === 'aw' && this.s.awScope === 'alle' ? this.laufende() : [this.d], r = L.map(l => this.verbrauch(l, null, c.z, c.v));
+    const r = [this.d].map(l => this.verbrauch(l, null, c.z, c.v));
     return r.some(x => !x) ? null : addieren(r);
   }
   kkDaten(x, b, c) {
@@ -2802,25 +2775,23 @@ class BaustellePanel extends LitElement {
   /* Katalog (src/ansichten/kacheln.js): Einträge je Ort */
   kkEintraege(ort) {
     const E = Object.entries(KK).filter(([k, e]) => !e.je || this.kkWahlListe(k).length).map(([k, e]) => ({ k, ...e, stufen: ST_KACHEL }));
-    if (ort !== 'aw') return E;
-    return [...E, ...Object.entries(AW_BAUSTEINE).filter(([k]) => !k.startsWith('k-')).map(([k, [name, text]]) => ({ k, ber: 'auswertung', ic: '📊', name, text, such: '', stufen: awStufen(k), baustein: true }))];
+    return E;
   }
   kkHinzu(s) {
     const e = this.kkEintraege(s.ort).find(y => y.k === s.k); if (!e) return;
     const L = this.kkListe(s.ort);
-    if (e.baustein) { const x = L.find(y => y.k === e.k); Object.assign(x, this.kkGross(x, s.st), { an: true }); }
-    else if (e.je === 'v') L.push(this.kkGross({ k: e.k, an: true, ids: [...s.ids], zr: s.zr, art: s.vgArt || 'balken', ...(s.st === 'L' ? { dia: !!s.dia } : {}) }, s.st));   // WU-0017
+    if (e.je === 'v') L.push(this.kkGross({ k: e.k, an: true, ids: [...s.ids], zr: s.zr, art: s.vgArt || 'balken', ...(s.st === 'L' ? { dia: !!s.dia } : {}) }, s.st));   // WU-0017
     else L.push(this.kkGross({ k: e.k, an: true, ...(e.je ? { id: s.id } : {}), ...(s.st === 'L' ? { dia: !!s.dia } : {}) }, s.st));
     this.kkMerken(s.ort);
     const neu = { k: e.k, id: e.je && e.je !== 'v' ? s.id : undefined, ids: e.je === 'v' ? s.ids : undefined };
     this.s.kkFrisch = `${s.ort}:${neu.k}:${neu.id || ''}`; clearTimeout(this._kkFrisch); this._kkFrisch = setTimeout(() => { this.s.kkFrisch = null; }, 2000);
-    this.s.sheet = null; this.s.kkLayout = false; this.s.awLayout = false; this.s.awBearb = false; this.neuZeichnen();
+    this.s.sheet = null; this.s.kkLayout = false; this.neuZeichnen();
     this.toast(`Kachel „${this.kkName(neu)}“ (${s.st}) hinzugefügt`);
   }
   /* WU-0017: Vergleich kWh / Kosten – 2 bis 4 Container gegenüber (Mockup vergleich-kacheln.html, abgenommen 02.10.2026):
      Summen aus der Statistik wie die anderen Container-Kacheln; Unterschied in kWh bzw. € und % zum sparsamsten */
   vgWerte(x, c) {
-    const d = this.d, z = c.ort === 'aw' ? c.zc : (x.zr || 'Tag'), v = c.ort === 'aw' ? c.vc : 0, eur = x.k === 'v-eur', f = eur ? d.e.preis : 1;
+    const d = this.d, z = x.zr || 'Tag', v = 0, eur = x.k === 'v-eur', f = eur ? d.e.preis : 1;
     const R = (x.ids || []).map(id => d.bereiche.find(b => b.id === id)).filter(Boolean).map(b => {
       const r = this.verbrauch(d, b.id, z, v), h = this.heizStunden(d, b, z, v);
       return { b, r: r && r.map(q => (q || 0) * f), su: r ? summe(r) * f : null, kwh: r ? summe(r) : null, h: h ? summe(h) : null }; });
@@ -2843,7 +2814,7 @@ class BaustellePanel extends LitElement {
   /* Antippen: die passende vorhandene Ansicht oder Einblendung der Seite */
   kkAuf(x, ort) {
     const S = this.s, c = this.kkCtx(ort), e = KK[x.k], b = e && e.je && e.je !== 'v' ? this.kkB(x) : null;
-    if (e && e.je === 'v') { S.sheet = { art: 'verbrauch', t: x.k === 'v-eur' ? 'eur' : undefined, auswahl: [...(x.ids || [])], zeitraum: ort === 'aw' ? c.zc : x.zr || 'Tag', v: ort === 'aw' ? c.vc : 0 }; return this.neuZeichnen(); }   // WU-0017
+    if (e && e.je === 'v') { S.sheet = { art: 'verbrauch', t: x.k === 'v-eur' ? 'eur' : undefined, auswahl: [...(x.ids || [])], zeitraum: x.zr || 'Tag', v: 0 }; return this.neuZeichnen(); }   // WU-0017
     const blatt = (art, extra = {}) => { S.sheet = { art, auswahl: b ? [b.id] : [], zeitraum: c.zc, v: c.vc, ...extra }; this.neuZeichnen(); };
     const detail = k => { if (S.view !== 'auswertung') this.gehe('auswertung'); S.sheet = { art: 'aw-detail', k }; this.neuZeichnen(); };
     switch (x.k) {
@@ -2870,7 +2841,7 @@ class BaustellePanel extends LitElement {
   zugStart(ev) {
     const griff = ev.target && ev.target.closest && ev.target.closest('[data-zug]'); if (!griff) return;
     const kachel = griff.closest('.aw-frei-s'), raster = kachel && kachel.parentElement; if (!raster) return;
-    const art = griff.dataset.zug, ort = raster.dataset.ort || 'aw', an = this.kkListe(ort).filter(x => x.an), item = an[+kachel.dataset.i]; if (!item) return;
+    const art = griff.dataset.zug, ort = raster.dataset.ort || 'ue', an = this.kkListe(ort).filter(x => x.an), item = an[+kachel.dataset.i]; if (!item) return;
     ev.preventDefault();
     const cs = getComputedStyle(raster), spalten = cs.gridTemplateColumns.split(' ').length, luecke = parseFloat(cs.columnGap) || 12;
     const breite = (raster.getBoundingClientRect().width - luecke * (spalten - 1)) / spalten, hoehe = parseFloat(cs.gridAutoRows) || 110;
@@ -2879,7 +2850,7 @@ class BaustellePanel extends LitElement {
     let ziel = null;
     const bewegt = e => {
       if (art === 'size') {
-        const st = awStufe(item.k, w0 + (e.clientX - x0) / (breite + luecke), h0 + (e.clientY - y0) / (hoehe + luecke));   // rastet auf Stufen ein (FE-0006)
+        const st = kkStufe(w0 + (e.clientX - x0) / (breite + luecke), h0 + (e.clientY - y0) / (hoehe + luecke));   // rastet auf Stufen ein (FE-0006)
         Object.assign(item, { w: st[1], h: st[2], st: st[0] });
         kachel.style.setProperty('--w', item.w); kachel.style.setProperty('--h', item.h); if (mass) mass.textContent = item.st;
       } else {

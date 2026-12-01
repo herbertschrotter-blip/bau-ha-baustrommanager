@@ -100,7 +100,7 @@ function bericht(p) {
         <button class="zeile" @click=${() => p.berichtSenden()}><span class="blau">Jetzt senden</span></button>` : nothing}</div>`;
 }
 
-const ansicht = p => { const e = p.d.e; return liste('Ansicht', html`${zeile('Erklärungen anzeigen', schalterVorlage(e.erklaer, () => p.einstellungUmschalten('erklaer')), 'kurze Texte „ⓘ“ unter Heizung, Pumpen und Auswertung')}${zeile('Melden-Knopf', schalterVorlage(e.melden, () => p.einstellungUmschalten('melden')), 'kleiner Knopf in jedem Fenster für Fehler, Wünsche und Anregungen')}<button class="zeile" @click=${() => p.awVorlageWahl('misch')}><span>Auswertung auf Vorschlag zurücksetzen</span><span class="leise">gilt für diesen Browser</span></button>`); };
+const ansicht = p => { const e = p.d.e; return liste('Ansicht', html`${zeile('Erklärungen anzeigen', schalterVorlage(e.erklaer, () => p.einstellungUmschalten('erklaer')), 'kurze Texte „ⓘ“ unter Heizung, Pumpen und Auswertung')}${zeile('Melden-Knopf', schalterVorlage(e.melden, () => p.einstellungUmschalten('melden')), 'kleiner Knopf in jedem Fenster für Fehler, Wünsche und Anregungen')}`); };
 
 function entwicklung(p) {
   const dev = (p.s.evDev || 'meldungen') === 'meldungen', setze = k => { p.s.evDev = k; p.neuZeichnen(); };

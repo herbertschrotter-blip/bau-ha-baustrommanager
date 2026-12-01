@@ -2123,9 +2123,10 @@ const plusTageT = (iso, n) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTC
     erwarte('WU-0007: Liste mit allen Gruppen', ['baustelle', 'heizung', 'notprogramm', 'geraete', 'pumpen', 'strom', 'firmen', 'meldungen', 'bericht', 'app', 'dev', 'ueber'].every(g => ui.innerHTML.includes(`data-v="${g}"`)));
     const soll = { baustelle: ['Beginn und Ende', 'Heizperiode', 'Regenmenge', 'Termine (Bei Bedarf)', 'Feiertage'], heizung: ['Solltemperatur', 'Vor der Arbeit', 'Nachts, frei, Urlaub', 'Kleidung trocknen', 'Urlaub &amp; Feiertage', 'Automatik', 'Im Reiter Heizung bearbeiten'],
       notprogramm: ['Notprogramm in den Plugs', 'Taste am Plug'], geraete: ['Container und Schächte', 'Je Container', '📦 Inventar', 'data-k="geraet-neu"'], pumpen: ['Überwachung der Pumpen'], strom: ['Neuer Preis ab', 'Staffelung'], firmen: ['Firma hinzufügen'],
-      meldungen: ['Test-Nachricht senden', 'data-k="kalt_min"', 'data-k="hand_h"', 'data-k="tuer_melden"', 'data-k="offline_min"'], bericht: ['Wie oft'], app: ['Erklärungen anzeigen', 'Melden-Knopf', 'Auswertung auf Vorschlag zurücksetzen'],
+      meldungen: ['Test-Nachricht senden', 'data-k="kalt_min"', 'data-k="hand_h"', 'data-k="tuer_melden"', 'data-k="offline_min"'], bericht: ['Wie oft'], app: ['Erklärungen anzeigen', 'Melden-Knopf'],
       dev: ['Meldungen', 'ev-dev-reiter'], ueber: ['Version'] };
     for (const [g, texte] of Object.entries(soll)) { const h = await gruppe(g); const fehlt = texte.filter(t => !h.includes(t)); erwarte(`WU-0007: Gruppe ${g} – fehlt ${fehlt.join(', ')}`, !fehlt.length); }
+    erwarte('Aufräumen 0.8.207: ⚙ › Ansicht ohne „Auswertung auf Vorschlag zurücksetzen“ (Bausteine gibt es nicht mehr)', !(await gruppe('app')).includes('Vorschlag zurücksetzen'));
     { const h0 = await gruppe('pumpen'), P = panel.d.bereiche.filter(b => b.pumpe);   // Maßnahme 3: Schwellen nur im Reiter Pumpen
       erwarte('Maßnahme 3: ⚙ › Pumpen ohne Schwellen-Stepper, mit Sprung und Automatik je Schacht', !h0.includes('data-k="trocken_w"') && (!P.length || (h0.includes('data-k="pumpen-ueberwachung"') && h0.includes('Automatik · '))));
       const hz = await gruppe('heizung');

@@ -1,62 +1,12 @@
 // Seite „Baustelle“ – gebaut mit esbuild aus custom_components/baustelle/frontend/src (nicht von Hand ändern, BSM-022)
 
 // src/kacheln-daten.js
-var AW_BAUSTEINE = {
-  betrag: ["Kosten groß", "Betrag des Zeitraums, Vergleich, Gespart, Hochrechnung"],
-  kennzahlen: ["Kennzahlen", "kWh, Kosten, Heizzeit, Pumpzeit mit Vergleich"],
-  rangliste: ["Wer verbraucht was", "Rangliste der Container"],
-  verlauf: ["Verbrauchsdiagramm", "gestapelt nach Container, Baustelle oder Firma"],
-  erkenntnisse: ["Was fällt auf", "Erkenntnisse der Integration"],
-  abrechnung: ["Abrechnung nach Firma", "mit CSV"],
-  "k-kosten": ["Kachel Kosten", "kurz"],
-  "k-gespart": ["Kachel Gespart", "kurz"],
-  "k-hoch": ["Kachel Hochrechnung", "kurz"],
-  "k-wer": ["Kachel Wer verbraucht", "Top 4 als Balken"],
-  "k-firmen": ["Kachel Firmen", "Betrag je Firma"],
-  "k-wetter": ["Kachel Wetter", "kWh je Grad kälter"],
-  "k-oel": ["Kachel Ölradiator", "Vergleich kurz"],
-  "k-temp": ["Kachel Temperaturen", "jetzt je Container"],
-  geraete: ["Je Gerät", "Tabelle je Gerät"],
-  temperaturen: ["Temperaturen", "Diagramm heute/7/30 Tage"],
-  wetter: ["Heizperiode · Signatur", "Energiesignatur je Container"],
-  ohne: ["Ohne Automatik", "Vergleich mit Dauerbetrieb"],
-  hochrechnung: ["Heizperiode", "Hochrechnung, Signatur, Klima"],
-  vergleich: ["Ölradiator oder Konvektor", "Tabelle"],
-  leistung: ["Leistung heute", "Diagramm heute"],
-  links: ["Weitere Auswertungen", "Liste zum Antippen"]
-};
 var ST_KACHEL = [["S", 1, 1], ["M", 2, 1], ["L", 2, 2]];
-var AW_STUFEN = {
-  betrag: [["M", 2, 2], ["L", 4, 2]],
-  kennzahlen: [["M", 2, 2], ["L", 4, 2]],
-  rangliste: [["M", 2, 3], ["L", 4, 3], ["XL", 4, 4]],
-  verlauf: [["S", 2, 2], ["M", 2, 3], ["L", 4, 3], ["XL", 4, 4]],
-  erkenntnisse: [["M", 2, 2], ["L", 4, 2]],
-  abrechnung: [["M", 2, 4], ["L", 4, 4]],
-  links: [["M", 2, 3], ["L", 4, 3]],
-  geraete: [["L", 4, 4]],
-  temperaturen: [["M", 2, 3], ["L", 4, 3]],
-  wetter: [["S", 1, 1], ["M", 2, 3], ["L", 4, 3]],
-  ohne: [["M", 2, 2], ["L", 4, 2]],
-  hochrechnung: [["M", 2, 3], ["L", 4, 2]],
-  vergleich: [["M", 2, 3], ["L", 4, 3]],
-  leistung: [["M", 2, 3], ["L", 4, 3]]
-};
-var awStufen = (k2) => AW_STUFEN[k2] || ST_KACHEL;
-var awStufe = (k2, w2, h3) => awStufen(k2).reduce((best, st) => {
+var kkStufe = (w2, h3) => ST_KACHEL.reduce((best, st) => {
   const dd = Math.abs(st[1] - w2) * 2 + Math.abs(st[2] - h3);
   return dd < best[0] ? [dd, st] : best;
 }, [1e9, null])[1];
-var AW_HOEHE = { betrag: 2, kennzahlen: 2, rangliste: 4, verlauf: 4, erkenntnisse: 2, abrechnung: 4, links: 3, geraete: 4, temperaturen: 4, wetter: 4, ohne: 2, hochrechnung: 3, vergleich: 3, leistung: 3 };
-var AW_VORLAGEN = {
-  kacheln: ["1 · Kacheln", [["k-kosten", 2, 2], ["k-gespart", 1, 2], ["k-hoch", 1, 2], ["verlauf", 4, 4], ["k-wer", 2, 2], ["k-firmen", 2, 2], ["k-wetter", 1, 2], ["k-oel", 1, 2], ["k-temp", 2, 2]]],
-  kosten: ["2 · Kosten im Fokus", [["betrag", 4, 2], ["abrechnung", 4, 4], ["verlauf", 4, 4], ["links", 4, 3]]],
-  wer: ["3 · Wer verbraucht was", [["kennzahlen", 4, 2], ["rangliste", 4, 4], ["erkenntnisse", 4, 2]]],
-  verlauf: ["4 · Verlauf mit Erkenntnissen", [["verlauf", 4, 4], ["erkenntnisse", 4, 2], ["kennzahlen", 4, 2], ["links", 4, 3]]],
-  misch: ["5 · Mischform (Vorschlag)", [["betrag", 4, 2], ["rangliste", 4, 4], ["verlauf", 4, 4], ["erkenntnisse", 4, 2], ["k-wetter", 2, 2], ["k-oel", 2, 2], ["links", 4, 3]]]
-};
-var AW_SPEICHER = "baustelle-aw-bausteine";
-var KK_BEREICHE = [["baustelle", "Baustelle"], ["container", "Container"], ["pumpen", "Pumpen"], ["heizung", "Heizung"], ["auswertung", "Auswertung"]];
+var KK_BEREICHE = [["baustelle", "Baustelle"], ["container", "Container"], ["pumpen", "Pumpen"], ["heizung", "Heizung"]];
 var KK = {
   "b-kosten": { ber: "baustelle", ic: "💶", name: "Kosten & Verbrauch", text: "Betrag und kWh im Zeitraum, Vergleich zum Zeitraum davor", such: "euro geld kwh strom monat" },
   "b-gespart": { ber: "baustelle", ic: "🌱", name: "Gespart · ohne Automatik", text: "Was die Automatik gegenüber Dauerbetrieb spart", such: "euro ersparnis 24/7 dauerbetrieb" },
@@ -4398,7 +4348,7 @@ function bericht2(p4) {
 }
 var ansicht = (p4) => {
   const e6 = p4.d.e;
-  return liste("Ansicht", b2`${zeile2("Erklärungen anzeigen", schalterVorlage(e6.erklaer, () => p4.einstellungUmschalten("erklaer")), "kurze Texte „ⓘ“ unter Heizung, Pumpen und Auswertung")}${zeile2("Melden-Knopf", schalterVorlage(e6.melden, () => p4.einstellungUmschalten("melden")), "kleiner Knopf in jedem Fenster für Fehler, Wünsche und Anregungen")}<button class="zeile" @click=${() => p4.awVorlageWahl("misch")}><span>Auswertung auf Vorschlag zurücksetzen</span><span class="leise">gilt für diesen Browser</span></button>`);
+  return liste("Ansicht", b2`${zeile2("Erklärungen anzeigen", schalterVorlage(e6.erklaer, () => p4.einstellungUmschalten("erklaer")), "kurze Texte „ⓘ“ unter Heizung, Pumpen und Auswertung")}${zeile2("Melden-Knopf", schalterVorlage(e6.melden, () => p4.einstellungUmschalten("melden")), "kleiner Knopf in jedem Fenster für Fehler, Wünsche und Anregungen")}`);
 };
 function entwicklung(p4) {
   const dev = (p4.s.evDev || "meldungen") === "meldungen", setze = (k2) => {
@@ -5433,7 +5383,7 @@ function vergleich2(p4, x2, i7, ort2, c4) {
   return huelle(p4, x2, i7, ort2, gr, inhalt, `${p4.kkName(x2)} – antippen öffnet den Verbrauch`);
 }
 function preis(p4, x2, i7, ort2, c4) {
-  const sim = p4.simPreis(), A2 = p4.awDaten(c4.z, c4.v, ort2 === "aw" ? p4.s.awScope || "diese" : "diese", p4.d, sim), S22 = A2 && A2.summen || {}, S3 = c4.S;
+  const sim = p4.simPreis(), A2 = p4.awDaten(c4.z, c4.v, "diese", p4.d, sim), S22 = A2 && A2.summen || {}, S3 = c4.S;
   const echt = S3.eur, simE = S22.eur, kwh = S3.kwh, diff = zahl(simE) && zahl(echt) ? simE - echt : null, gr = x2.st, k2 = kopf4("🧮", "Preis simulieren");
   const knopfSim = (dd, t5, label) => b2`<button class="glas-panel chip" data-d=${dd} aria-label=${label} @click=${(e6) => {
     e6.stopPropagation();
@@ -5485,7 +5435,7 @@ function bereichVorlage(p4) {
       ${rasterVorlage(p4, "ue", teile, layout)}</div>`;
 }
 function wahlVergleich(p4, s4, e6) {
-  const B2 = p4.d.bereiche.filter((b3) => !b3.pumpe), ort2 = s4.ort === "aw" ? "Auswertung" : "Übersicht", z2 = () => p4.neuZeichnen();
+  const B2 = p4.d.bereiche.filter((b3) => !b3.pumpe), z2 = () => p4.neuZeichnen();
   s4.ids = (s4.ids || B2.slice(0, 2).map((b3) => b3.id)).filter((id) => B2.some((b3) => b3.id === id));
   s4.zr ||= "Tag";
   s4.vgArt ||= "balken";
@@ -5502,10 +5452,10 @@ function wahlVergleich(p4, s4, e6) {
     return z2();
   };
   return b2`<div class="kk-wahl"><div class="gruppe-t">Container · 2 bis 4 wählen</div><div class="vb-wer vg-chips">${B2.map((b3) => b2`<button data-id=${b3.id} class=${s4.ids.includes(b3.id) ? "on" : ""} @click=${() => um(b3.id)}><i style="background:${fb(b3)}"></i>${b3.name}</button>`)}</div>
-      ${s4.ort === "aw" ? b2`<div class="leise">Zeitraum: der gewählte der Auswertung</div>` : b2`<div class="gruppe-t">Zeitraum</div><div class="seg">${[["Tag", "heute"], ["Woche", "diese Woche"], ["Monat", "dieser Monat"]].map(([k2, t5]) => b2`<button data-v=${k2} class=${s4.zr === k2 ? "on" : ""} @click=${() => {
+      <div class="gruppe-t">Zeitraum</div><div class="seg">${[["Tag", "heute"], ["Woche", "diese Woche"], ["Monat", "dieser Monat"]].map(([k2, t5]) => b2`<button data-v=${k2} class=${s4.zr === k2 ? "on" : ""} @click=${() => {
     s4.zr = k2;
     z2();
-  }}>${t5}</button>`)}</div>`}
+  }}>${t5}</button>`)}</div>
       <div class="gruppe-t">Größe</div><div class="seg">${KK_GROESSE.map(([g2, t5, m3]) => b2`<button data-v=${g2} class=${s4.st === g2 ? "on" : ""} @click=${() => {
     s4.st = g2;
     z2();
@@ -5519,21 +5469,13 @@ function wahlVergleich(p4, s4, e6) {
     z2();
   }}>${t5}</button>`)}</div>` : A}` : A}
       <div class="gruppe-t">Vorschau</div><div class="aw-raster kk-vorschau"><div class="aw-frei-s" style="--w:${s4.st === "S" ? 1 : 2};--h:${s4.st === "L" ? 2 : 1}"><div class="aw-inhalt">${kachelVorlage(p4, { k: e6.k, ids: s4.ids, zr: s4.zr, st: s4.st, dia: s4.dia, art: s4.vgArt }, 0, "kat", p4.kkCtx(s4.ort))}</div></div></div>
-      <button class="knopf amber" ?disabled=${s4.ids.length < 2} @click=${() => p4.kkHinzu(s4)}>Zur ${ort2} hinzufügen</button></div>`;
+      <button class="knopf amber" ?disabled=${s4.ids.length < 2} @click=${() => p4.kkHinzu(s4)}>Zur Übersicht hinzufügen</button></div>`;
 }
 function wahl(p4, s4, e6) {
   if (e6.je === "v") return wahlVergleich(p4, s4, e6);
-  const opts = e6.je ? p4.kkWahlListe(e6.k) : [], ort2 = s4.ort === "aw" ? "Auswertung" : "Übersicht", z2 = () => p4.neuZeichnen();
+  const opts = e6.je ? p4.kkWahlListe(e6.k) : [], z2 = () => p4.neuZeichnen();
   if (e6.je && !opts.some((b3) => b3.id === s4.id)) s4.id = opts[0] && opts[0].id;
   if (!e6.stufen.some((q) => q[0] === s4.st)) s4.st = (e6.stufen.find((q) => q[0] === "M") || e6.stufen[0])[0];
-  if (e6.baustein) {
-    const x2 = p4.awAuswahl().find((y3) => y3.k === e6.k);
-    return b2`<div class="kk-wahl"><div class="gruppe-t">Größe</div><div class="seg">${e6.stufen.map(([g2, w2, h3]) => b2`<button data-v=${g2} class=${s4.st === g2 ? "on" : ""} @click=${() => {
-      s4.st = g2;
-      z2();
-    }}>${g2} · ${w2}×${h3}</button>`)}</div>
-        ${x2 && x2.an ? b2`<div class="leise">ist schon in der Auswertung – „Hinzufügen“ stellt nur die Größe um</div>` : A}<button class="knopf amber" @click=${() => p4.kkHinzu(s4)}>Zur Auswertung hinzufügen</button></div>`;
-  }
   return b2`<div class="kk-wahl">
       ${e6.je ? b2`<div class="gruppe-t">${e6.je === "p" ? "Schacht" : "Container"}${e6.je === "f" ? " · nur mit Fühler" : ""}</div><div class="vb-wer">${opts.map((b3) => b2`<button data-id=${b3.id} class=${b3.id === s4.id ? "on" : ""} @click=${() => {
     s4.id = b3.id;
@@ -5549,7 +5491,7 @@ function wahl(p4, s4, e6) {
     z2();
   }, "vor-ort")}</div>` : A}
       <div class="gruppe-t">Vorschau</div><div class="aw-raster kk-vorschau"><div class="aw-frei-s" style="--w:${s4.st === "S" ? 1 : 2};--h:${s4.st === "L" ? 2 : 1}"><div class="aw-inhalt">${kachelVorlage(p4, { k: e6.k, id: s4.id, st: s4.st, dia: s4.dia }, 0, "kat", p4.kkCtx(s4.ort))}</div></div></div>
-      <button class="knopf amber" @click=${() => p4.kkHinzu(s4)}>Zur ${ort2} hinzufügen</button></div>`;
+      <button class="knopf amber" @click=${() => p4.kkHinzu(s4)}>Zur Übersicht hinzufügen</button></div>`;
 }
 function treffer(p4, s4) {
   const q = (s4.q || "").toLowerCase().split(/\s+/).filter(Boolean), bt = (k2) => (KK_BEREICHE.find((x2) => x2[0] === k2) || [])[1] || "", z2 = () => p4.neuZeichnen();
@@ -5584,7 +5526,7 @@ function treffer(p4, s4) {
     const on = s4.k === e6.k, D2 = an.filter((x2) => x2.k === e6.k), st = new Set(D2.map((x2) => x2.st));
     const je = D2.length && e6.je && e6.je !== "v" ? wer(e6, D2).join(" · ") : "";
     return b2`<div class="kk-tr-zeile ${on ? "on" : ""} ${D2.length ? "kk-drin" : ""}" data-k=${e6.k} role="button" tabindex="0" @click=${() => zeile4(e6)}><span class="kk-z-ic">${e6.ic}</span><div class="kk-z-t"><b>${markiere(e6.name)}</b>${je ? b2`<span class="kk-tr-wer">${je}</span>` : A}<div class="leise">${bt(e6.ber)} · ${markiere(e6.text)}</div></div>
-        <span class="kk-tr-gr">${e6.stufen.map(([g2]) => b2`<button data-v=${g2} class="${on && s4.st === g2 ? "on" : ""} ${st.has(g2) ? "kk-gr-drin" : ""}" title=${st.has(g2) ? "schon eingebaut in dieser Größe" : A} @click=${groesse(e6, g2)}>${g2}</button>`)}</span></div>${on ? b2`${D2.length && !e6.baustein ? b2`<div class="leise kk-offen-hin">schon ${D2.length > 1 ? `${D2.length}× ` : ""}eingebaut (${wer(e6, D2).join(", ")}) – „Hinzufügen“ legt eine weitere an</div>` : A}${wahl(p4, s4, e6)}` : A}`;
+        <span class="kk-tr-gr">${e6.stufen.map(([g2]) => b2`<button data-v=${g2} class="${on && s4.st === g2 ? "on" : ""} ${st.has(g2) ? "kk-gr-drin" : ""}" title=${st.has(g2) ? "schon eingebaut in dieser Größe" : A} @click=${groesse(e6, g2)}>${g2}</button>`)}</span></div>${on ? b2`${D2.length ? b2`<div class="leise kk-offen-hin">schon ${D2.length > 1 ? `${D2.length}× ` : ""}eingebaut (${wer(e6, D2).join(", ")}) – „Hinzufügen“ legt eine weitere an</div>` : A}${wahl(p4, s4, e6)}` : A}`;
   })}`;
 }
 function katalogEinblendung(p4, s4) {
@@ -5593,13 +5535,13 @@ function katalogEinblendung(p4, s4) {
     s4.k = null;
     z2();
   }}>${t5}</button>`;
-  return b2`<div class="griff"></div><div class="kk-kat kk-such"><h3>＋ Kachel · ${s4.ort === "aw" ? "Auswertung" : "Übersicht"}</h3>
+  return b2`<div class="griff"></div><div class="kk-kat kk-such"><h3>＋ Kachel · Übersicht</h3>
       <input type="search" data-f="q" placeholder="Suchen – z. B. Kosten, Temperatur, Pumpe" value=${s4.q || ""} .value=${l3(s4.q || "")} autocomplete="off" @input=${(e6) => {
     s4.q = e6.target.value;
     s4.k = null;
     z2();
   }}>
-      <div class="kk-chips">${[["alle", "Alle"], ...KK_BEREICHE.filter(([k2]) => k2 !== "auswertung" || s4.ort === "aw")].map(([k2, t5]) => chip3((s4.f || "alle") === k2, t5, () => {
+      <div class="kk-chips">${[["alle", "Alle"], ...KK_BEREICHE].map(([k2, t5]) => chip3((s4.f || "alle") === k2, t5, () => {
     s4.f = k2;
   }))}
         ${chip3(s4.nurJe, "je Container", () => {
@@ -5608,7 +5550,6 @@ function katalogEinblendung(p4, s4) {
     s4.nurEur = !s4.nurEur;
   })}</div>
       <div class="kk-treffer">${treffer(p4, s4)}</div>
-      ${s4.ort === "aw" ? b2`<details class="kk-vorlagen"><summary>Vorlage laden</summary><div class="aw-vorlagen-k">${Object.entries(AW_VORLAGEN).map(([k2, [t5]]) => b2`<button class="glas-panel chip" data-v=${k2} @click=${() => p4.awVorlageWahl(k2)}>${t5}</button>`)}</div></details>` : A}
       <button class="knopf" @click=${() => p4.schliessen()}>Schließen</button></div>`;
 }
 
@@ -7113,7 +7054,6 @@ ${NUR_LESEN_SPERRE.map((x2) => `.nur-lesen ${x2}`).join(", ")} { opacity: .45; f
 .aw-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .aw-karte { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; border-radius: 18px; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
 .aw-karte span { font-size: 22px; } .aw-karte b { font-size: 15px; } .aw-karte small { color: var(--ink2); font-size: 12px; }
-.aw-vorlagen { margin-bottom: 12px; } .aw-vorlagen-k { display: flex; flex-wrap: wrap; gap: 8px; }
 .aw-wahl .zeile { gap: 12px; } .aw-wahl-k { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; } .aw-wahl-k .chip { min-width: 34px; justify-content: center; }
 .aw-gr { display: inline-flex; align-items: center; gap: 4px; } .aw-gr small { font-size: 11px; color: var(--ink2); } .aw-gr b { min-width: 14px; text-align: center; }
 @media (max-width: 700px) { .aw-raster { grid-template-columns: repeat(2, 1fr); } .aw-frei-s { grid-column: span min(var(--w), 2); }
@@ -7242,7 +7182,6 @@ ${NUR_LESEN_SPERRE.map((x2) => `.nur-lesen ${x2}`).join(", ")} { opacity: .45; f
 .kk-tr-leer { padding: 14px 4px; color: var(--ink2); font-size: 13px; }
 .kk-wahl { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; } .kk-wahl .vb-wer { display: flex; flex-wrap: wrap; gap: 6px; } .kk-wahl .vb-wer i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .kk-sw { padding: 4px 0; } .kk-vorschau { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-.kk-vorlagen summary { cursor: pointer; color: var(--blau); font-size: 14px; padding: 6px 2px; } .kk-vorlagen .aw-vorlagen-k { margin-top: 6px; }
 .tab-scroll { overflow-x: auto; } .je-geraet td, .je-geraet th { white-space: nowrap; padding-left: 8px; } .je-geraet td:first-child { white-space: normal; padding-left: 0; }
 /* 0.7.11 – Reiter Heizung als Kacheln (Mockup heizung-varianten.html, Variante A) */
 .hz-held { padding: 14px 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; cursor: pointer; }
@@ -7418,7 +7357,7 @@ function einblendungen(s4) {
   return s4;
 }
 var STATISCH = "/baustelle_static";
-var SEITE_VERSION = "0.8.206";
+var SEITE_VERSION = "0.8.207";
 var LIT_SHEETS = ["melden", "leistung", "heizzeit-c", "bedarf", "termin", "lernen", "hz", "heizplan", "az", "ausnahme", "az-neu", ...Object.keys(BAUSTELLE_EINBLENDUNGEN), ...Object.keys(EINRICHTUNG_EINBLENDUNGEN), "np-plug", ...Object.keys(INVENTAR_EINBLENDUNGEN), ...Object.keys(ASSISTENT_EINBLENDUNGEN), ...Object.keys(GERAETE_EINBLENDUNGEN), ...Object.keys(HEIZPERIODE_EINBLENDUNGEN), "kk-katalog", ...Object.keys(UEBERSICHT_EINBLENDUNGEN), "aw-detail", "aw-einstellen"];
 var BaustellePanel = class extends i4 {
   static styles = [r(CSS), r(GLAS_CSS), r(INV_CSS), r(ASSISTENT_CSS), r(CS_CSS), r(WAHL_CSS), r(GERAETE_CSS), r(HEIZPERIODE_CSS), r(GRUNDLAGEN_CSS), r(VERLAUF_DETAIL_CSS), r(BASELINE_CSS), r(WISCHEN_CSS), r(START_STIL)];
@@ -8603,15 +8542,14 @@ var BaustellePanel = class extends i4 {
     return this.neuZeichnen();
   }
   // vorher case 'sr-auf'
-  /* Kacheln (src/ansichten/kacheln.js, BSM-022 3f); die noch alte Auswertung nutzt sie über klick() */
+  /* Kacheln der Übersicht (src/ansichten/kacheln.js, BSM-022 3f) */
   kkAn(ort2, i7) {
     return this.kkListe(ort2).filter((y3) => y3.an)[i7];
   }
   kkWeg(ort2, i7) {
     const Lg = this.kkListe(ort2), x2 = Lg.filter((y3) => y3.an)[i7];
     if (!x2) return void 0;
-    if (KK[x2.k]) Lg.splice(Lg.indexOf(x2), 1);
-    else x2.an = false;
+    Lg.splice(Lg.indexOf(x2), 1);
     this.kkMerken(ort2);
     return this.neuZeichnen();
   }
@@ -8646,24 +8584,6 @@ var BaustellePanel = class extends i4 {
     this.s.sheet = { art: "aw-detail", k: k2 };
     return this.neuZeichnen();
   }
-  awBearbUmschalten() {
-    const S3 = this.s;
-    S3.awBearb = !S3.awBearb;
-    S3.awLayout = false;
-    return this.neuZeichnen();
-  }
-  awLayoutUmschalten() {
-    const S3 = this.s;
-    S3.awLayout = !S3.awLayout;
-    S3.awBearb = false;
-    return this.neuZeichnen();
-  }
-  awAn(i7) {
-    const x2 = this.awAuswahl()[i7];
-    x2.an = !x2.an;
-    this.awMerken();
-    return this.neuZeichnen();
-  }
   awScopeWahl(v2) {
     const S3 = this.s;
     S3.awScope = v2;
@@ -8674,21 +8594,6 @@ var BaustellePanel = class extends i4 {
     S3.aw.auswahl = this.quellen(S3.aw, "aw").map((q) => q.id);
     return this.neuZeichnen();
   }
-  awStufeWahl(i7, v2) {
-    const x2 = this.awAuswahl()[i7], st = awStufen(x2.k).find((q) => q[0] === v2);
-    if (!st) return void 0;
-    Object.assign(x2, { w: st[1], h: st[2], st: st[0] });
-    this.awMerken();
-    return this.neuZeichnen();
-  }
-  awVerschieben(i7, j2) {
-    const Lg = this.awAuswahl();
-    if (j2 < 0 || j2 >= Lg.length) return void 0;
-    [Lg[i7], Lg[j2]] = [Lg[j2], Lg[i7]];
-    this.awMerken();
-    return this.neuZeichnen();
-  }
-  // ↑ = (i, i − 1), ↓ = (i, i + 1)
   simUmschalten() {
     this.s.awSim = !this.s.awSim;
     return this.neuZeichnen();
@@ -9414,13 +9319,6 @@ var BaustellePanel = class extends i4 {
   }
   mailSetzen(v2) {
     return this.setzen(PFAD.mail, String(v2).trim(), "Gespeichert");
-  }
-  awVorlageWahl(v2) {
-    const S3 = this.s;
-    this.awVorlage(v2);
-    if (S3.sheet && S3.sheet.art === "kk-katalog") S3.sheet = null;
-    this.neuZeichnen();
-    return this.toast(`Vorlage „${AW_VORLAGEN[v2][0]}“ übernommen`);
   }
   /* Reiter Heizung (src/ansichten/heizung.js, BSM-022 3d); Einstellungen und Einblendungen nutzen sie über klick() */
   automatikUmschalten() {
@@ -10192,45 +10090,10 @@ var BaustellePanel = class extends i4 {
     ].join(" · ");
   }
   /* ---- Auswertung ---- */
-  /* ============ Auswertung aus Bausteinen (WU-0005): Vorlagen, Anpassen, Layout mit Ziehen – gemerkt je Browser ============ */
-  awAuswahl() {
-    if (!this.s.awListe) {
-      let l4 = null;
-      try {
-        l4 = JSON.parse(localStorage.getItem(AW_SPEICHER) || "null");
-      } catch (e6) {
-        l4 = null;
-      }
-      if (!Array.isArray(l4)) this.awVorlage("misch", false);
-      else {
-        const bekannt = l4.filter((x2) => x2 && (AW_BAUSTEINE[x2.k] || KK[x2.k])).map((x2) => ({ k: x2.k, an: !!x2.an, ...KK[x2.k] ? { id: x2.id, dia: x2.dia, ids: x2.ids, zr: x2.zr, art: x2.art } : {}, w: Math.min(4, Math.max(1, +x2.w || 2)), h: Math.min(6, Math.max(1, +x2.h || 2)) }));
-        this.s.awListe = [...bekannt, ...Object.keys(AW_BAUSTEINE).filter((k2) => !bekannt.some((x2) => x2.k === k2)).map((k2) => ({ k: k2, an: false, w: 4, h: AW_HOEHE[k2] || 2 }))];
-      }
-    }
-    this.s.awListe = this.s.awListe.map((x2) => x2.st ? x2 : this.awGross(x2));
-    return this.s.awListe;
-  }
-  awVorlage(name3, merken = true) {
-    const v2 = AW_VORLAGEN[name3][1], rest = Object.keys(AW_BAUSTEINE).filter((k2) => !v2.some((x2) => x2[0] === k2));
-    this.s.awListe = [...v2.map(([k2, w2, h3]) => ({ k: k2, an: true, w: w2, h: h3 })), ...rest.map((k2) => ({ k: k2, an: false, w: 4, h: AW_HOEHE[k2] || 2 }))].map((x2) => this.awGross(x2));
-    if (merken) this.awMerken();
-  }
-  awGross(x2) {
-    const st = awStufe(x2.k, x2.w, x2.h);
-    return { ...x2, w: st[1], h: st[2], st: st[0] };
-  }
-  // FE-0006: immer auf eine Stufe
-  awMerken() {
-    try {
-      localStorage.setItem(AW_SPEICHER, JSON.stringify(this.s.awListe));
-    } catch (e6) {
-    }
-  }
   /* „Was fällt auf“: die Integration wählt aus (logik/auswertung.erkenntnisse), die Seite macht nur den Text */
   /* FE-0006: Verbrauch als Kachel – gestapelt je Container/Baustelle oder Firma (quellen wie das große Diagramm), füllt die Kachel */
   /* ============ WU-0014: Kachel-Katalog – Kacheln S/M/L auf Übersicht ('ue', eigene Liste je Browser) und Auswertung ('aw', im Raster der Bausteine) ============ */
   kkListe(ort2) {
-    if (ort2 !== "ue") return this.awAuswahl();
     if (!this.s.kkUe) {
       let l4 = null;
       try {
@@ -10243,18 +10106,16 @@ var BaustellePanel = class extends i4 {
     return this.s.kkUe;
   }
   kkGross(x2, st) {
-    const g2 = awStufen(x2.k).find((q) => q[0] === st) || awStufe(x2.k, x2.w || 2, x2.h || 1);
+    const g2 = ST_KACHEL.find((q) => q[0] === st) || kkStufe(x2.w || 2, x2.h || 1);
     return { ...x2, w: g2[1], h: g2[2], st: g2[0] };
   }
   kkMerken(ort2) {
-    if (ort2 !== "ue") return this.awMerken();
     try {
       localStorage.setItem(KK_SPEICHER, JSON.stringify(this.s.kkUe.map(({ k: k2, id, dia, st, ids, zr, art }) => ({ k: k2, id, dia, st, ids, zr, art }))));
     } catch (e6) {
     }
   }
   kkName(x2) {
-    if (AW_BAUSTEINE[x2.k]) return AW_BAUSTEINE[x2.k][0];
     if (KK[x2.k] && KK[x2.k].je === "v") return `${KK[x2.k].name}${(x2.ids || []).length ? ` · ${x2.ids.map((id) => (this.d.bereiche.find((b4) => b4.id === id) || { name: id }).name).join(" / ")}` : ""}`;
     const e6 = KK[x2.k], b3 = e6 && e6.je ? this.kkB(x2) : null;
     return e6 ? `${e6.name}${b3 ? ` · ${b3.name}` : ""}` : x2.k;
@@ -10269,15 +10130,11 @@ var BaustellePanel = class extends i4 {
   }
   /* Zeitraum und Werte: in der Auswertung der gewählte Zeitraum (auch für Container), auf der Übersicht Baustelle = dieser Monat, Container = heute */
   kkCtx(ort2) {
-    if (ort2 === "aw") {
-      const z2 = this.s.aw.zeitraum, v2 = this.zrV("aw"), A3 = this.awDaten(z2, v2);
-      return { ort: ort2, A: A3, S: A3 && A3.summen || {}, z: z2, v: v2, zc: z2, vc: v2 };
-    }
     const A2 = this.awDaten("Monat", 0, "diese");
     return { ort: ort2, A: A2, S: A2 && A2.summen || {}, z: "Monat", v: 0, zc: "Tag", vc: 0 };
   }
   kkSumme(c4) {
-    const L2 = c4.ort === "aw" && this.s.awScope === "alle" ? this.laufende() : [this.d], r5 = L2.map((l4) => this.verbrauch(l4, null, c4.z, c4.v));
+    const r5 = [this.d].map((l4) => this.verbrauch(l4, null, c4.z, c4.v));
     return r5.some((x2) => !x2) ? null : addieren(r5);
   }
   kkDaten(x2, b3, c4) {
@@ -10546,17 +10403,13 @@ var BaustellePanel = class extends i4 {
   /* Katalog (src/ansichten/kacheln.js): Einträge je Ort */
   kkEintraege(ort2) {
     const E2 = Object.entries(KK).filter(([k2, e6]) => !e6.je || this.kkWahlListe(k2).length).map(([k2, e6]) => ({ k: k2, ...e6, stufen: ST_KACHEL }));
-    if (ort2 !== "aw") return E2;
-    return [...E2, ...Object.entries(AW_BAUSTEINE).filter(([k2]) => !k2.startsWith("k-")).map(([k2, [name3, text2]]) => ({ k: k2, ber: "auswertung", ic: "📊", name: name3, text: text2, such: "", stufen: awStufen(k2), baustein: true }))];
+    return E2;
   }
   kkHinzu(s4) {
     const e6 = this.kkEintraege(s4.ort).find((y3) => y3.k === s4.k);
     if (!e6) return;
     const L2 = this.kkListe(s4.ort);
-    if (e6.baustein) {
-      const x2 = L2.find((y3) => y3.k === e6.k);
-      Object.assign(x2, this.kkGross(x2, s4.st), { an: true });
-    } else if (e6.je === "v") L2.push(this.kkGross({ k: e6.k, an: true, ids: [...s4.ids], zr: s4.zr, art: s4.vgArt || "balken", ...s4.st === "L" ? { dia: !!s4.dia } : {} }, s4.st));
+    if (e6.je === "v") L2.push(this.kkGross({ k: e6.k, an: true, ids: [...s4.ids], zr: s4.zr, art: s4.vgArt || "balken", ...s4.st === "L" ? { dia: !!s4.dia } : {} }, s4.st));
     else L2.push(this.kkGross({ k: e6.k, an: true, ...e6.je ? { id: s4.id } : {}, ...s4.st === "L" ? { dia: !!s4.dia } : {} }, s4.st));
     this.kkMerken(s4.ort);
     const neu = { k: e6.k, id: e6.je && e6.je !== "v" ? s4.id : void 0, ids: e6.je === "v" ? s4.ids : void 0 };
@@ -10567,15 +10420,13 @@ var BaustellePanel = class extends i4 {
     }, 2e3);
     this.s.sheet = null;
     this.s.kkLayout = false;
-    this.s.awLayout = false;
-    this.s.awBearb = false;
     this.neuZeichnen();
     this.toast(`Kachel „${this.kkName(neu)}“ (${s4.st}) hinzugefügt`);
   }
   /* WU-0017: Vergleich kWh / Kosten – 2 bis 4 Container gegenüber (Mockup vergleich-kacheln.html, abgenommen 02.10.2026):
      Summen aus der Statistik wie die anderen Container-Kacheln; Unterschied in kWh bzw. € und % zum sparsamsten */
   vgWerte(x2, c4) {
-    const d3 = this.d, z2 = c4.ort === "aw" ? c4.zc : x2.zr || "Tag", v2 = c4.ort === "aw" ? c4.vc : 0, eur3 = x2.k === "v-eur", f3 = eur3 ? d3.e.preis : 1;
+    const d3 = this.d, z2 = x2.zr || "Tag", v2 = 0, eur3 = x2.k === "v-eur", f3 = eur3 ? d3.e.preis : 1;
     const R2 = (x2.ids || []).map((id) => d3.bereiche.find((b3) => b3.id === id)).filter(Boolean).map((b3) => {
       const r5 = this.verbrauch(d3, b3.id, z2, v2), h3 = this.heizStunden(d3, b3, z2, v2);
       return { b: b3, r: r5 && r5.map((q) => (q || 0) * f3), su: r5 ? summe(r5) * f3 : null, kwh: r5 ? summe(r5) : null, h: h3 ? summe(h3) : null };
@@ -10601,7 +10452,7 @@ var BaustellePanel = class extends i4 {
   kkAuf(x2, ort2) {
     const S3 = this.s, c4 = this.kkCtx(ort2), e6 = KK[x2.k], b3 = e6 && e6.je && e6.je !== "v" ? this.kkB(x2) : null;
     if (e6 && e6.je === "v") {
-      S3.sheet = { art: "verbrauch", t: x2.k === "v-eur" ? "eur" : void 0, auswahl: [...x2.ids || []], zeitraum: ort2 === "aw" ? c4.zc : x2.zr || "Tag", v: ort2 === "aw" ? c4.vc : 0 };
+      S3.sheet = { art: "verbrauch", t: x2.k === "v-eur" ? "eur" : void 0, auswahl: [...x2.ids || []], zeitraum: x2.zr || "Tag", v: 0 };
       return this.neuZeichnen();
     }
     const blatt = (art, extra = {}) => {
@@ -10670,7 +10521,7 @@ var BaustellePanel = class extends i4 {
     if (!griff) return;
     const kachel = griff.closest(".aw-frei-s"), raster = kachel && kachel.parentElement;
     if (!raster) return;
-    const art = griff.dataset.zug, ort2 = raster.dataset.ort || "aw", an = this.kkListe(ort2).filter((x2) => x2.an), item = an[+kachel.dataset.i];
+    const art = griff.dataset.zug, ort2 = raster.dataset.ort || "ue", an = this.kkListe(ort2).filter((x2) => x2.an), item = an[+kachel.dataset.i];
     if (!item) return;
     ev.preventDefault();
     const cs = getComputedStyle(raster), spalten = cs.gridTemplateColumns.split(" ").length, luecke2 = parseFloat(cs.columnGap) || 12;
@@ -10680,7 +10531,7 @@ var BaustellePanel = class extends i4 {
     let ziel2 = null;
     const bewegt = (e6) => {
       if (art === "size") {
-        const st = awStufe(item.k, w0 + (e6.clientX - x0) / (breite + luecke2), h0 + (e6.clientY - y0) / (hoehe + luecke2));
+        const st = kkStufe(w0 + (e6.clientX - x0) / (breite + luecke2), h0 + (e6.clientY - y0) / (hoehe + luecke2));
         Object.assign(item, { w: st[1], h: st[2], st: st[0] });
         kachel.style.setProperty("--w", item.w);
         kachel.style.setProperty("--h", item.h);

@@ -1,7 +1,7 @@
 // Vorschlag „Kachel Gespart zeigt, was gespart wurde“ auf Basis des Master-Mockups (Befund Herbert, 28.10.2026: „warum sieht
 // das Diagramm bei Gespart gleich aus wie bei Kosten & Verbrauch? das kann doch nicht sein“).
-// Baut mockups/gespart.html: node mockups/quelle/gespart.js   ·   prüfen: node mockups/quelle/vorschau/pruefen.cjs mockups/gespart.html
-// Bilder: node mockups/quelle/gespart.js --bilder <ordner>
+// Baut mockups/gespart.html: node mockups/quelle/archiv/gespart.js   ·   prüfen: node mockups/quelle/vorschau/pruefen.cjs mockups/gespart.html
+// Bilder: node mockups/quelle/archiv/gespart.js --bilder <ordner>
 //
 // Heute (alt.js kkDaten, Fall 'b-gespart'): Funke (M) und Fläche (L) zeigen dieselbe Reihe wie „Kosten & Verbrauch“
 // (kkSumme = Verbrauch MIT Automatik); nur L legt eine gestrichelte Linie „ohne Automatik“ (Statistik energie_ohne_automatik)
@@ -22,7 +22,7 @@
 // „ohne“ = Dauerbetrieb (nachts etwas mehr, je Stunde nie unter „mit“), so gewählt, dass ohne = 3 × mit wie summen.ohne_automatik
 // des Beispiel-hass; gespart = ohne − mit (Summe = 2 × Verbrauch wie dort). Kommende Stunden/Tage bleiben leer.
 // Die Zeichenfunktionen hier (balkenBreit, lueckeBreit) wären im Bau neue Funktionen in src/diagramme.js (mit Hover wie flaeche).
-const rahmen = require('./rahmen');
+const rahmen = require('../rahmen');
 
 /* Läuft nur im Browser (als Text eingesetzt, Node führt es nie aus) */
 function browser(R) {
