@@ -42,8 +42,18 @@ def test_mit_streuung_nahe_am_modell():
 
 def test_lernt_mit_zu_wenig_tagen():
     s = berechnen(tage(TEMPS[: MIN_TAGE - 1]))
-    assert s.stand == "lernt" and s.grenze is None and "von 10 Tagen" in s.grund
+    assert s.stand == "lernt" and s.grenze is None and "von 5 Tagen" in s.grund
     assert erwartet(s, 0.0) is None
+
+
+def test_5_tage_genuegen_mit_und_ohne_automatik():
+    """Herbert 06.12.2026: eine Signatur braucht 5 Tage statt 10 – mit und ohne Automatik."""
+    assert MIN_TAGE == 5
+    funf = [-4, 0, 3, 6, 10]
+    for automatik in (True, False):
+        s = je_betrieb(tage(funf, automatik=automatik))["mit" if automatik else "ohne"]
+        assert s.stand != "lernt" and s.tage == 5
+        assert je_betrieb(tage(funf[:4], automatik=automatik))["mit" if automatik else "ohne"].grund == "erst 4 von 5 Tagen"
 
 
 def test_lernt_bei_zu_kleiner_temperaturspanne():
@@ -90,7 +100,7 @@ def test_mit_und_ohne_automatik_getrennt():
     assert s["mit"].kwh_je_grad == pytest.approx(1.0)
     assert s["ohne"].kwh_je_grad == pytest.approx(3.0)
     assert s["ohne"].grundlast == pytest.approx(4.0)
-    assert je_betrieb(mit)["ohne"] == Signatur("lernt", 0, "erst 0 von 10 Tagen")
+    assert je_betrieb(mit)["ohne"] == Signatur("lernt", 0, "erst 0 von 5 Tagen")
 
 
 # Gemessene Heiztage eines Containers (Baustelle, 01.10.–06.11.2026, außen °C, kWh) – an ihnen sprang die Hochrechnung

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.208] – 2026-12-06
+
+- Geändert (Herbert 06.12.2026): Eine **Energiesignatur** braucht nur noch **5 ganze Tage** statt 10 – mit Automatik
+  (Heizperiode: „lernt noch · n/5 Tage“) und ohne Automatik aus der Baseline-Messung (Reiter Baseline: „· n/5 Tage“),
+  ebenso die gemeinsame Signatur je Bauart und die Prognose „ohne“. Gut wird eine Signatur weiterhin erst bei genug
+  Spanne der Außentemperatur und kleiner Abweichung.
+
 ## [0.8.207] – 2026-12-01
 
 - Entfernt: Reste der alten **Auswertung aus Bausteinen** (Vorlagen, Bausteine anpassen und verschieben), die seit den

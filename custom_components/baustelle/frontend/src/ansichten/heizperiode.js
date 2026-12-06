@@ -19,7 +19,7 @@ const tagText = iso => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice
 const imZeitraum = (m, [von, bis]) => von <= bis ? m >= von && m <= bis : m >= von || m <= bis;
 
 const stand = c => { const [t, k] = STAND[c.stand] || [c.stand, ''];
-  return html`<span class="hp-st ${k}">${t}${c.stand === 'lernt' ? ` · ${c.tage}/10 Tage` : ''}</span>`; };
+  return html`<span class="hp-st ${k}">${t}${c.stand === 'lernt' ? ` · ${c.tage}/5 Tage` : ''}</span>`; };
 
 /* ---------- Hochrechnung ---------- */
 function zahlZeile(h) {
@@ -223,7 +223,7 @@ function signatur(p, h) {
     : nothing;
   return html`<label class="feld hp-wahl">Container<select @change=${e => { p.s.hpC = +e.target.value; p.neuZeichnen(); }}>${C.map((x, j) => html`<option value=${j} ?selected=${j === i}>${name(x)}</option>`)}</select></label>
     ${leer}${(c.punkte || []).length ? streu(c) : nothing}
-    ${c.stand === 'lernt' ? html`<div class="leise">${name(c)} lernt noch: ${c.tage} von 10 ganzen Tagen (mit gleich gebauten Containern). Danach zeigt sich, ab welcher Außentemperatur geheizt wird.</div>` : nothing}
+    ${c.stand === 'lernt' ? html`<div class="leise">${name(c)} lernt noch: ${c.tage} von 5 ganzen Tagen (mit gleich gebauten Containern). Danach zeigt sich, ab welcher Außentemperatur geheizt wird.</div>` : nothing}
     <div class="hpz-zeilen">${C.map(x => html`<div class="hpz-zeile"><b>${name(x)}</b>
       <span>${zahl(x.grenze) ? html`ab <b>${de(x.grenze, 1)} °C</b>` : zahl(x.kwh_je_grad) ? 'Heizgrenze noch offen' : '–'}</span>
       <span>${zahl(x.kwh_je_grad) ? `+${de(x.kwh_je_grad, 1)} kWh je Grad · Grundlast ${de(x.grundlast, 1)} kWh/Tag` : ''}</span>

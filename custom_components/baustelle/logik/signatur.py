@@ -26,7 +26,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from math import sqrt
 
-MIN_TAGE = 10                 # so viele Tage braucht eine Signatur mindestens
+MIN_TAGE = 5                  # so viele Tage braucht eine Signatur mindestens (mit und ohne Automatik; Herbert 06.12.2026, war 10)
 MIN_SPANNE = 4.0              # K zwischen kältestem und wärmstem Tag
 MIN_SEITE = 3                 # Tage unter der Heizgrenze, damit eine Grenze zählt
 MIN_SEITE_ANTEIL = 0.25       # … und mindestens dieser Anteil aller Tage (Datenbelegung, Bauplan Hochrechnung §3)

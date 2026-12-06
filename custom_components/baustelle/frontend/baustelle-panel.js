@@ -5064,7 +5064,7 @@ var tagText = (iso) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice
 var imZeitraum2 = (m3, [von, bis]) => von <= bis ? m3 >= von && m3 <= bis : m3 >= von || m3 <= bis;
 var stand = (c4) => {
   const [t5, k2] = STAND[c4.stand] || [c4.stand, ""];
-  return b2`<span class="hp-st ${k2}">${t5}${c4.stand === "lernt" ? ` · ${c4.tage}/10 Tage` : ""}</span>`;
+  return b2`<span class="hp-st ${k2}">${t5}${c4.stand === "lernt" ? ` · ${c4.tage}/5 Tage` : ""}</span>`;
 };
 function zahlZeile(h3) {
   return b2`<div class="hp-zahl">≈ ${eur2(h3.mit_eur)}<span class="leise"> · ${zahl(h3.unten_eur) ? `${de(h3.unten_eur, 0)}–${eur2(h3.oben_eur)}` : `${de(h3.mit_kwh, 0)} kWh`}</span></div>`;
@@ -5272,7 +5272,7 @@ function signatur(p4, h3) {
     p4.neuZeichnen();
   }}>${C2.map((x2, j2) => b2`<option value=${j2} ?selected=${j2 === i7}>${name3(x2)}</option>`)}</select></label>
     ${leer2}${(c4.punkte || []).length ? streu2(c4) : A}
-    ${c4.stand === "lernt" ? b2`<div class="leise">${name3(c4)} lernt noch: ${c4.tage} von 10 ganzen Tagen (mit gleich gebauten Containern). Danach zeigt sich, ab welcher Außentemperatur geheizt wird.</div>` : A}
+    ${c4.stand === "lernt" ? b2`<div class="leise">${name3(c4)} lernt noch: ${c4.tage} von 5 ganzen Tagen (mit gleich gebauten Containern). Danach zeigt sich, ab welcher Außentemperatur geheizt wird.</div>` : A}
     <div class="hpz-zeilen">${C2.map((x2) => b2`<div class="hpz-zeile"><b>${name3(x2)}</b>
       <span>${zahl(x2.grenze) ? b2`ab <b>${de(x2.grenze, 1)} °C</b>` : zahl(x2.kwh_je_grad) ? "Heizgrenze noch offen" : "–"}</span>
       <span>${zahl(x2.kwh_je_grad) ? `+${de(x2.kwh_je_grad, 1)} kWh je Grad · Grundlast ${de(x2.grundlast, 1)} kWh/Tag` : ""}</span>
@@ -7357,7 +7357,7 @@ function einblendungen(s4) {
   return s4;
 }
 var STATISCH = "/baustelle_static";
-var SEITE_VERSION = "0.8.207";
+var SEITE_VERSION = "0.8.208";
 var LIT_SHEETS = ["melden", "leistung", "heizzeit-c", "bedarf", "termin", "lernen", "hz", "heizplan", "az", "ausnahme", "az-neu", ...Object.keys(BAUSTELLE_EINBLENDUNGEN), ...Object.keys(EINRICHTUNG_EINBLENDUNGEN), "np-plug", ...Object.keys(INVENTAR_EINBLENDUNGEN), ...Object.keys(ASSISTENT_EINBLENDUNGEN), ...Object.keys(GERAETE_EINBLENDUNGEN), ...Object.keys(HEIZPERIODE_EINBLENDUNGEN), "kk-katalog", ...Object.keys(UEBERSICHT_EINBLENDUNGEN), "aw-detail", "aw-einstellen"];
 var BaustellePanel = class extends i4 {
   static styles = [r(CSS), r(GLAS_CSS), r(INV_CSS), r(ASSISTENT_CSS), r(CS_CSS), r(WAHL_CSS), r(GERAETE_CSS), r(HEIZPERIODE_CSS), r(GRUNDLAGEN_CSS), r(VERLAUF_DETAIL_CSS), r(BASELINE_CSS), r(WISCHEN_CSS), r(START_STIL)];

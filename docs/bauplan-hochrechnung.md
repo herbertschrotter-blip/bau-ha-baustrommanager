@@ -45,7 +45,8 @@ Modell mit Heizgrenze („3P-Heizen“): **kWh am Tag = Grundlast + kWh je Grad 
   dem wärmsten Tag als Bezug. Das ist der Normalfall, solange nur kalte Tage gemessen sind.
 - **Gütemaß** CV(RMSE) = √(SSE ÷ (n − p)) ÷ mittlerer Tagesverbrauch: bis 20 % „gut“, bis 30 % „brauchbar“, darüber
   „unsicher“ (dann kein erwarteter Verbrauch). Dazu R² und die mittlere Abweichung (`rmse`, Grundlage der Spanne in .02).
-- **Lernt noch** unter 10 Tagen oder unter 4 K Spanne der Außentemperatur.
+- **Lernt noch** unter 5 Tagen (mit und ohne Automatik; Herbert 06.12.2026, bis 0.8.207 10 Tage) oder unter 4 K Spanne
+  der Außentemperatur.
 - **Mit und ohne Automatik** getrennt (`je_betrieb`); Baseline-Tage kommen erst mit .04.
 - Grenzwerte sind Konstanten in `logik/signatur.py`. Einstellbar werden sie erst, wenn sich das im Betrieb zeigt.
 

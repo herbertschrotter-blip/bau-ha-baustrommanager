@@ -87,7 +87,7 @@ def test_vorhersage_ohne_spanne_fuer_diese_tage():
 
 def test_lernt_noch_nach_heizgradtagen():
     """FE-0030: solange die Signatur lernt, kWh je Heizgradtag der bisherigen Tage × HGT jedes Resttags (keine Gerade)."""
-    wenige = roh(5)
+    wenige = roh(4)
     ende = HEUTE + timedelta(days=10)
     r = container_rest(wenige, HEUTE, ende, {}, KLIMA, date(2026, 10, 1))
     assert r.methode == "heizgradtage" and r.signatur.stand == "lernt"
@@ -232,8 +232,8 @@ def test_rest_von_heute_anteilig():
     assert mit.unten_kwh == pytest.approx(mit.rest_kwh) and mit.oben_kwh == pytest.approx(mit.rest_kwh)
     klima = container_rest(roh(), HEUTE, morgen, {}, KLIMA, beginn, rest_heute=0.5)
     assert klima.heute_kwh == pytest.approx(0.5 * modell(klima_tag(HEUTE, KLIMA)))
-    gradtage = container_rest(roh(5), HEUTE, morgen, {}, KLIMA, beginn, rest_heute=0.5, aussen_heute=4.0)
-    k = kwh_je_hgt(roh(5))
+    gradtage = container_rest(roh(4), HEUTE, morgen, {}, KLIMA, beginn, rest_heute=0.5, aussen_heute=4.0)
+    k = kwh_je_hgt(roh(4))
     assert gradtage.methode == "heizgradtage" and gradtage.heute_kwh == pytest.approx(0.5 * k * hgt(4.0))
     assert gradtage.rest_kwh == pytest.approx(k * hgt(klima_tag(morgen, KLIMA)) + 0.5 * k * hgt(4.0))
     # außerhalb der Heizperiode zählt heute nicht
@@ -253,7 +253,7 @@ def test_reihe_heute_mit_rest_des_tages():
 
 def test_reihe_lernt_ohne_spanne_und_ohne():
     beginn, ende = date(2026, 10, 1), date(2026, 12, 31)
-    a = roh(5, start=date(2026, 11, 10))
+    a = roh(4, start=date(2026, 11, 10))
     rest = container_rest(a, HEUTE, ende, {}, KLIMA, beginn)
     R = reihe({"a": a}, {"a": rest}, HEUTE, beginn, ende, None)
     assert all(z[3] is None and z[4] is None and z[5] is None for z in R)

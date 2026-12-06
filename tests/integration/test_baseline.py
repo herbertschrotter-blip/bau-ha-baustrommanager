@@ -119,7 +119,7 @@ async def test_anzeige_vorschau_rahmen_stand(hass: HomeAssistant, freezer, shell
     assert v["von"] == SAMSTAG.isoformat() and v["letzter"] == "2026-11-22" and v["bereich"] in (C1, C2)
     assert v["plant_am"].startswith("2026-11-20T12:00") and v["plant_am_t"] == "Fr 20.11. 12:00" and v["schaetzung_eur"] > 0
     assert {c["bereich"] for c in A["container"]} == {C1, C2}
-    assert all(c["tage"] == 0 and c["noetig"] == 10 and c["stand"] is None and not c["fertig"] and c["kein_lauf"] is None for c in A["container"])
+    assert all(c["tage"] == 0 and c["noetig"] == 5 and c["stand"] is None and not c["fertig"] and c["kein_lauf"] is None for c in A["container"])
     assert A["stand_t"] == "0 von 2 Containern gemessen · nächster Lauf voraussichtlich Sa 21.11."
     freezer.move_to(FREITAG)
     st.auswerten()

@@ -75,7 +75,7 @@ def test_allein_in_der_bauart_wie_eigene_signatur():
 
 
 def test_neuer_container_rechnet_ab_tag_eins():
-    """Ein neuer Container ohne eigene Tage bekommt die Signatur seiner Bauart (statt 10 Tage zu lernen)."""
+    """Ein neuer Container ohne eigene Tage bekommt die Signatur seiner Bauart (statt 5 Tage zu lernen)."""
     gez = {"a": reihe(), "neu": []}
     m = modelle(gez, {"a": "k:einzel", "neu": "k:einzel"}, {"a": "k", "neu": "k"}, {"a": 1, "neu": 1})["k:einzel"]
     assert faktor([], m, 1).wert == 1.0

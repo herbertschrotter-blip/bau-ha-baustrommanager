@@ -106,7 +106,7 @@ class PrognoseRegeln:
     frost_holdout_naechte_min: int = 2
     frost_wape_max: float = 0.25
     frost_temp_rmse_max_k: float = 0.5
-    ohne_wetter_tage_min: int = 10
+    ohne_wetter_tage_min: int = 5   # Herbert 06.12.2026: 5 Baseline-Tage genügen (war 10, wie signatur.MIN_TAGE)
     ohne_wetter_laeufe_min: int = 3
     ohne_wetter_untersaettigt_tage_min: int = 5
     ohne_wetter_duty_min: float = 0.10
