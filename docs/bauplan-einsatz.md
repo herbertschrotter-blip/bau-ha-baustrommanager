@@ -116,13 +116,18 @@ Zeitpunkt des Löschens, Grund „in HA gelöscht“, Meldung auf der Seite zum 
 | ☐ | .05 Abläufe | Abziehen, Anmelden, Umziehen, Tauschen, Abgleich bei Löschen in HA (§5) – Schnittstelle und Seite | neue Knöpfe |
 | ☐ | .06 Umstellung | §7 mit Herbert: 004 nachtragen, Bestand umbenennen | neue Namen |
 
-## 9. Offen (vor .01 klären)
+## 9. Entscheidungen und Offen
 
-- **Kürzel** C/P/T/K/H/U/B – oder hat die Firma schon Inventarnummern (Anlagenbuchhaltung, Aufkleber), die übernommen
-  werden sollen?
-- **Abtransport von 004:** Datum und Uhrzeit.
+Entschieden (Herbert 06.12.2026):
+- **Kürzel** C/P/T/K/H/U/B mit firmenweiter Nummer wie §3.
+- **Abtransport von 004** = letzter Messwert seines Plugs: letzte Stunde mit Verbrauch 30.11.2026 07:00–08:00
+  (0,20 kWh), davor durchgehend ~1 kWh/h; Ende des Einsatzes damit 30.11.2026 ~07:15 (genaue Minute aus den
+  Minutenwerten der Datenbank beim Nachtragen).
+- **Pumpenschächte** bleiben vorerst ohne Inventar (wie 08.10.2026); Pumpen-Plugs bekommen eine P-Nummer.
+
+Offen:
 - **Fremdcontainer:** bleiben je Baustelle (`C-STRA-01`) und scheiden beim Abziehen aus – wie im Inventar-Bauplan.
-- **Pumpenschächte:** bleiben ohne Inventar (wie 08.10.2026) oder bekommen Einsätze wie Container.
+- **Mockup** `mockups/einsatz.html` (L1) zur Abnahme bei Herbert.
 - **Geräte ohne Schalter** (Fühler, Kontakte) erkennt die Integration über das HA-Gerät; ihre `statistik_ids` sind leer
   (kein Verbrauch).
 
