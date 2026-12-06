@@ -123,3 +123,14 @@ Inventar hängt nur in einer Richtung daran. Ziel: ein Besitzer je Eigenschaft, 
 - [x] **K3** (BSM-034.03, 0.8.118/0.8.119) Sensoren je Container vereinheitlichen (Fühler, Türen, Fenster, Licht) – jeder Kontakt pausiert, auch im Notprogramm
 - [x] **K4** (BSM-034.04, 0.8.120) Abgleich Inventar ↔ HA beim Start, täglich, nach jeder Änderung (nachtragen, „nicht in HA“ anzeigen)
 - [x] **K5** (BSM-034.05, 0.8.122) Seite: Geräte und Inventar zusammenführen (Mockup `geraete.html` Variante 1, Einstellungen › 🔌 Geräte)
+
+## Etappe L – Einsatz: Inventarnummer, Abziehen, Umziehen (Herbert 06.12.2026)
+
+Bauplan `docs/bauplan-einsatz.md`. Anlass: Container 004 wurde gelöscht, sein Verbrauch fehlt in Auswertung und Abrechnung.
+
+- [ ] **L1** Mockup: abziehen, anmelden, umziehen, Geschichte, Rangliste/Abrechnung mit abgezogenem Container, Umstellung
+- [ ] **L2** Regeln: Namen `C-/P-/T-/K-/H-NNN`, Zeiträume und Verbrauch je Einsatz (`logik/einsatz.py`)
+- [ ] **L3** Datenbank Aufbau 10 (Rolle je Einsatz, Statistik-IDs je Geräte-Einsatz, `ausruestung.nr`, `bereich.bis`)
+- [ ] **L4** Rechnung über Einsätze: Auswertung, Rangliste, Abrechnung, CSV
+- [ ] **L5** Abläufe: Abziehen, Anmelden, Umziehen, Tauschen, Abgleich bei Löschen in HA
+- [ ] **L6** Umstellung mit Herbert: 004 nachtragen, Bestand umbenennen

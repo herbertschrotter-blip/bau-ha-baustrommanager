@@ -5,7 +5,7 @@ und Verbrauch, wenn er von Baustelle zu Baustelle wandert; ein Gerät behält se
 wechselt. Namen und Labels in HA, am Plug und in den BTHome-Kopplungen bildet die Integration selbst nach dem Schema –
 mit Vorschau, ein Klick übernimmt, rückgängig möglich. Fremdcontainer bekommen Firmenkürzel und Nummer je Baustelle.
 
-Stand: Plan vom 08.10.2026, Kürzel deutsch nach Herbert am selben Tag (BSM-031.01, Sitzung „ha-baustelle Teil 5“), noch nichts gebaut. Entscheidungen Herberts vom
+Stand: Namensregel §4 wird durch `docs/bauplan-einsatz.md` §3 abgelöst (Plan 06.12.2026). Plan vom 08.10.2026, Kürzel deutsch nach Herbert am selben Tag (BSM-031.01, Sitzung „ha-baustelle Teil 5“), noch nichts gebaut. Entscheidungen Herberts vom
 05.10.2026 (Aufgabe BSM-031) und 08.10.2026 (§1; geht vor, wo es abweicht). Etappe I im Fahrplan, Unteraufgaben BSM-031.01–.10.
 
 ## 1. Entscheidungen
