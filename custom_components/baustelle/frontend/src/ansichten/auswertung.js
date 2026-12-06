@@ -30,7 +30,7 @@ function abrechnung(p, z) {
   const wann = p.zrText(z, vs);
   return html`<div class="glas-panel block"><div class="block-kopf"><b>Abrechnung nach Firma</b><span class="leise">${wann} · ${de(preis, 2)} € je kWh</span></div>
       ${!zeilen ? LAEDT : !zeilen.length ? html`<div class="leer">Noch kein Verbrauch in diesem Zeitraum</div>` : zeilen.map(f => html`<div class="ab-firma ${f.eigen ? 'eigen' : ''}"><div class="ab-kopf"><b>${f.firma}</b><span><b>${de(f.eur, 2)} €</b> <span class="leise">${de(f.kwh, 0)} kWh · ${de(f.anteil, 0)} %</span></span></div>
-        ${(f.container || []).map(x => html`<div class="ab-c"><span>${x.name}${lauf.length > 1 ? html` <span class="leise">· ${x.titel}</span>` : nothing}</span><span class="leise">${de(x.kwh, 0)} kWh · ${de(x.eur, 2)} €</span></div>`)}</div>`)}
+        ${(f.container || []).map(x => html`<div class="ab-c"><span>${x.name}${abgezogen(x)}${lauf.length > 1 ? html` <span class="leise">· ${x.titel}</span>` : nothing}</span><span class="leise">${de(x.kwh, 0)} kWh · ${de(x.eur, 2)} €</span></div>`)}</div>`)}
       <button class="knopf" data-art="firma" @click=${() => p.csv('firma')}>⇩ Abrechnung als CSV</button></div>
     <button class="glas-panel zeile aw-bsd" data-k="bs-detail" @click=${() => p.bsDetail(p.d.entry)}><div><b>🏗 Ganze Baustelle seit Beginn</b>
       <div class="leise">Verbrauch je Monat und Container, Abrechnung nach Firma, CSV – auch während sie läuft</div></div><span class="chev">›</span></button>`;
@@ -174,12 +174,15 @@ const reiterLeiste = (p, cls) => html`<div class=${cls} role="tablist">${sichtba
 const ZU_ABSCHNITT = { ohne: 'ersparnis', geraete: 'verbrauch', vergleich: 'geraete', wetter: 'heizperiode', verlauf: 'verbrauch' };
 
 /* „Wer verbraucht was“: Rangliste der Integration, antippen filtert auf den Container */
+/* Etappe L: abgezogener Container – zählt bis zum Abziehen (Datum von der Integration) */
+const abgezogen = c => c.abgezogen ? html` <small class="amber-t aw-abgezogen">abgezogen ${new Date(c.abgezogen).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit' })}</small>` : nothing;
+
 function rangListe(p, A) {
   const rang = (A && A.rangliste) || [], max = Math.max(1, ...rang.map(c => c.kwh || 0));
   if (!A) return LAEDT;
   return !rang.length ? html`<div class="leer">Noch kein Verbrauch in diesem Zeitraum</div>` : html`<div class="aw-rang-liste"><div class="gruppe">Wer verbraucht was${p.s.awScope === 'alle' ? '' : ' · antippen filtert'}</div>
       ${rang.map((c, i) => { const hier = p.d.bereiche.find(b => b.id === c.bereich);
-        return html`<button class="zeile aw-rz" data-id=${c.bereich} ?disabled=${!hier} @click=${() => { if (p.s.sheet) p.schliessen(); p.awFilter(c.bereich); }}><span><em>${i + 1}</em> ${c.name}${p.s.awScope === 'alle' ? html` <small class="leise">${c.baustelle || ''}</small>` : nothing}</span>
+        return html`<button class="zeile aw-rz" data-id=${c.bereich} ?disabled=${!hier} @click=${() => { if (p.s.sheet) p.schliessen(); p.awFilter(c.bereich); }}><span><em>${i + 1}</em> ${c.name}${abgezogen(c)}${p.s.awScope === 'alle' ? html` <small class="leise">${c.baustelle || ''}</small>` : nothing}</span>
           <span class="aw-rb"><i style="width:${(c.kwh || 0) / max * 100}%;background:${farbeVon(hier)}"></i></span><b>${de(c.kwh, 0)} kWh</b><span class="leise">${de(c.eur, 2)} € · ${zahl(c.kwh_h) ? `${de(c.kwh_h, 2)} kWh/h` : '–'}</span></button>`; })}</div>`;
 }
 

@@ -187,7 +187,7 @@ async def test_aufbau_11_wetter_spalten(hass: HomeAssistant, freezer) -> None:
         with engine.begin() as v:   # zurück auf Aufbau 10 mit einer alten Minute
             for spalte, _typ in WETTER_SPALTEN:
                 v.execute(text(f'ALTER TABLE "wetter_minute" DROP COLUMN "{spalte}"'))
-            v.execute(delete(s.schema_version).where(s.schema_version.c.version == 11))
+            v.execute(delete(s.schema_version).where(s.schema_version.c.version >= 11))   # 12 (Etappe L) läuft wiederholbar mit
             v.execute(insert(s.wetter_minute).values(baustelle_id="alt", zeit=zeit, dauer_s=60, aussen_temp=2.0, quelle="ha"))
         assert migrieren(engine, None if TEST_PG else pfad) == SCHEMA_VERSION
         with engine.begin() as v:

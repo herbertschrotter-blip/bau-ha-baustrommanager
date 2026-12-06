@@ -89,6 +89,9 @@ class Steuerung:
         self.einstellungen = Einstellungen(hass, entry.entry_id)
         self.bereiche: dict[str, BereichInfo] = {}
         self.geraete: dict[str, GeraetInfo] = {}
+        # Etappe L (docs/bauplan-einsatz.md §6): abgezogene Container dieser Baustelle aus der Datenbank – bereich_id →
+        # {"id", "name", "bis"}; Auswertung und Abrechnung zählen sie bis zum Abziehen weiter
+        self.abgezogen: dict[str, dict[str, Any]] = {}
         self.daten = Laufzeit()
         self.geraet_ids: dict[str, str] = {}  # Baustelle/Bereich → Geräte-ID in der Geräteverwaltung
         self._prognose_laeuft = False

@@ -9,10 +9,10 @@ vollständige Listen der Einstellungen und werden je Baustelle ersetzt.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import Connection, Table, and_, delete, insert, update
+from sqlalchemy import Connection, Table, and_, delete, func, insert, select, update
 
 from . import schema as s
 from .schreiber import schreibarbeit
@@ -85,6 +85,7 @@ def spiegeln(v: Connection, struktur: Mapping[str, Any], instanz: Mapping[str, s
             "anschluss_id": extra.get("anschluss"),
         }, jetzt)
     _entfernt(v, s.bereich, bid, {x["id"] for x in struktur.get("bereiche") or []}, jetzt)
+    einsaetze_beenden(v, bid)
 
     for g in struktur.get("geraete") or []:
         _upsert(v, s.geraet, {"id": g["id"]}, {
@@ -124,6 +125,51 @@ def spiegeln(v: Connection, struktur: Mapping[str, Any], instanz: Mapping[str, s
         ausnahmen.append({"baustelle_id": bid, "datum": _datum(a["datum"]), "nr": nr, "art": a.get("art") or "frei",
                           "von": _minuten(a.get("von")), "bis": _minuten(a.get("bis")), "notiz": a.get("notiz") or None})
     _ersetzen(v, s.ausnahme, bid, ausnahmen)
+
+
+GRUND_IN_HA_GELOESCHT = "in_ha_geloescht"
+WATT_MIN_WH = 0.5   # eine Minute zählt als Verbrauch ab so viel Wh (Standby der Plugs liegt darunter)
+
+
+def letzter_verbrauch(v: Connection, bereich_id: str) -> datetime | None:
+    """Ende der letzten Minute, in der ein Gerät des Containers Strom gezogen hat (Tabelle `geraet`, auch entfernte)."""
+    gm, g = s.geraet_minute, s.geraet
+    zeit = v.execute(select(func.max(gm.c.zeit)).where(gm.c.geraet_id.in_(select(g.c.id).where(g.c.bereich_id == bereich_id)),
+                                                      gm.c.energie_wh > WATT_MIN_WH)).scalar()
+    return None if zeit is None else zeit + timedelta(seconds=60)
+
+
+def einsaetze_beenden(v: Connection, baustelle_id: str) -> list[dict[str, Any]]:
+    """Etappe L (docs/bauplan-einsatz.md §5): Ein Container, der in HA gelöscht wurde (am BSM vorbei), hat noch einen
+    offenen Einsatz. Der endet mit dem letzten Verbrauch seiner Geräte (sonst mit dem Löschen), Grund „in HA gelöscht“;
+    die offenen Einsätze seiner Ausrüstung enden gleich. Nichts wird gelöscht. Liefert die beendeten Einsätze."""
+    ce, b, ae = s.container_einsatz, s.bereich, s.ausruestung_einsatz
+    offen = v.execute(select(ce.c.container_id, ce.c.von, ce.c.bereich_id, b.c.entfernt, b.c.name)
+                      .join(b, b.c.id == ce.c.bereich_id)
+                      .where(ce.c.baustelle_id == baustelle_id, ce.c.bis.is_(None), b.c.entfernt.is_not(None))).all()
+    beendet = []
+    for r in offen:
+        bis = letzter_verbrauch(v, r.bereich_id) or r.entfernt
+        bis = max(min(bis, r.entfernt), r.von)
+        v.execute(update(ce).where(ce.c.container_id == r.container_id, ce.c.von == r.von)
+                  .values(bis=bis, grund_ende=GRUND_IN_HA_GELOESCHT))
+        v.execute(update(ae).where(ae.c.container_id == r.container_id, ae.c.bis.is_(None)).values(bis=bis))
+        beendet.append({"bereich_id": r.bereich_id, "name": r.name, "bis": bis})
+    return beendet
+
+
+def abgezogene(v: Connection, baustelle_id: str) -> list[dict[str, Any]]:
+    """Container, die diese Baustelle verlassen haben (Bereich entfernt, mit Geräten): `[{"id", "name", "bis"}]`. `bis` =
+    Ende des letzten Einsatzes, sonst der letzte Verbrauch, sonst das Entfernen."""
+    b, ce, g = s.bereich, s.container_einsatz, s.geraet
+    zeilen = v.execute(select(b.c.id, b.c.name, b.c.entfernt).where(
+        b.c.baustelle_id == baustelle_id, b.c.entfernt.is_not(None), b.c.art == "container",
+        b.c.id.in_(select(g.c.bereich_id).where(g.c.baustelle_id == baustelle_id)))).all()
+    ergebnis = []
+    for r in zeilen:
+        bis = v.execute(select(func.max(ce.c.bis)).where(ce.c.bereich_id == r.id)).scalar() or letzter_verbrauch(v, r.id) or r.entfernt
+        ergebnis.append({"id": r.id, "name": r.name, "bis": (bis if bis.tzinfo else bis.replace(tzinfo=timezone.utc)).isoformat()})
+    return ergebnis
 
 
 @schreibarbeit("entfernen")

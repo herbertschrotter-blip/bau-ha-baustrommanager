@@ -150,6 +150,15 @@ def quelle(hass: HomeAssistant, entry: ConfigEntry) -> Quelle:
         bereiche = [{"id": b.id, "name": b.name, "art": b.art} for b in st.bereiche.values()]
         geraete = [{"id": g.id, "bereich": g.bereich, "rolle": g.rolle, "typ": g.typ, "energie": g.energie}
                    for g in st.geraete.values()]
+        # Etappe L (docs/bauplan-einsatz.md §6): abgezogene Container zählen bis zum Abziehen weiter – ihre Werte kennt nur
+        # die eigene Datenbank (eigene Statistik-IDs, db/statistik.abgezogen_id)
+        from .db.statistik import ABGEZOGEN_ARTEN, abgezogen_id  # noqa: PLC0415 – db → auswertung (Kreis beim Import)
+
+        for bid, x in st.abgezogen.items():
+            if bid in st.bereiche:
+                continue
+            bereiche.append({"id": bid, "name": x["name"], "art": ART_CONTAINER, "abgezogen": x["bis"]})
+            ids.update({f"{bid}_{key}": abgezogen_id(bid, key) for key in ABGEZOGEN_ARTEN})
     else:
         subs = list(entry.subentries.values())
         bereiche = [{"id": s.subentry_id, "name": s.title, "art": s.data.get(CONF_ART)}
@@ -289,9 +298,11 @@ def abrechnung_daten(
     daten = a.abrechnung_geld(a.abrechnung([q.baustelle() for q in quellen], werte, zone, pfn), preis)
     titel = {q.entry.entry_id: q.entry.title for q in quellen}
     namen = {(q.entry.entry_id, b["id"]): b["name"] for q in quellen for b in q.bereiche}
+    ab = {(q.entry.entry_id, b["id"]): b["abgezogen"] for q in quellen for b in q.bereiche if b.get("abgezogen")}
     return [
         {**z, "id": EIGEN if z["eigen"] else z["firma"],
-         "container": [{**c, "titel": titel[c["entry"]], "name": namen[(c["entry"], c["bereich"])]} for c in z["container"]]}
+         "container": [{**c, "titel": titel[c["entry"]], "name": namen[(c["entry"], c["bereich"])],
+                        **({"abgezogen": ab[(c["entry"], c["bereich"])]} if (c["entry"], c["bereich"]) in ab else {})} for c in z["container"]]}
         for z in daten
     ]
 
@@ -386,9 +397,11 @@ async def _summen(hass: HomeAssistant, q: Quelle, zr: a.Zeitraum) -> dict[str, A
         "ohne_je": a.reihe_offen([w.get(q.eid(eid, "energie_ohne_automatik") or "", leer)], zr.n),
         "pumpzeit_je": pumpzeit,
         # je Container (Rangliste der Auswertung, WU-0005)
-        "je_container": [{"bereich": b["id"], "name": b["name"], "baustelle": q.entry.title,
-                          "kwh": a.summe(a.verbrauch(w, q.energie_ids(b["id"]), zr.n)),
-                          "heizzeit": a.summe(w.get(q.eid(b["id"], "heizzeit") or "", leer)), "m2": q.m2(b["id"])} for b in container],
+        "je_container": [c for c in ({"bereich": b["id"], "name": b["name"], "baustelle": q.entry.title,
+                                      "kwh": a.summe(a.verbrauch(w, q.energie_ids(b["id"]), zr.n)),
+                                      "heizzeit": a.summe(w.get(q.eid(b["id"], "heizzeit") or "", leer)), "m2": q.m2(b["id"]),
+                                      **({"abgezogen": b["abgezogen"]} if b.get("abgezogen") else {})} for b in container)
+                         if not c.get("abgezogen") or c["kwh"]],   # abgezogen und im Zeitraum ohne Verbrauch: nicht zeigen
     }
 
 
@@ -440,7 +453,7 @@ async def async_verlauf(hass: HomeAssistant, q: Quelle) -> dict[str, Any]:
     zustaende = {k: _zustand(hass, q.eid(eid, k)) for k in ("energie", "kosten")}
     # „gespart“ seit Beginn (bis heute bzw. Ende) wie die Auswertung: je Tag zum Preis des Tages (FE-0035)
     g = await _gespart_tage(hass, q, beginn, min(bis, heute + timedelta(days=1)), roh=roh if von <= beginn else None)
-    kennzahlen = a.kennzahlen(q.zaehler, zustaende, q.preis, len(q.bereiche), vw["heiztage"], vw["monate"],
+    kennzahlen = a.kennzahlen(q.zaehler, zustaende, q.preis, len([b for b in q.bereiche if not b.get("abgezogen")]), vw["heiztage"], vw["monate"],
                               g["summe"]["gespart_eur"] if g else None, beginn)
     # Verbrauch je Monat und Container
     m_von, m_bis, monate = a.monate_zeitraum(heute, beginn, ende)
@@ -554,7 +567,7 @@ async def async_auswertung(
          "kwh": z.get(f"vgl_kwh:{b['id']}"), "gradh": z.get(f"vgl_gradh:{b['id']}"),
          "auf": z.get(f"vgl_aufheiz:{b['id']}"), "ab": z.get(f"vgl_abkuehl:{b['id']}"), "m2": q.m2(b["id"]),
          **_heizkoerper_kw(q, b["id"])}   # FE-0023/AN-0016: Geräte und kW je Seite, Aufheizen je kW
-        for b in q.bereiche if b["art"] == ART_CONTAINER
+        for b in q.bereiche if b["art"] == ART_CONTAINER and not b.get("abgezogen")
     ])
     typ["seit"] = z.get("seit")   # FE-0023: die vgl-Zähler laufen seit Zählbeginn, nicht nur im gewählten Zeitraum
     # Was die Ölradiatoren gegenüber Konvektoren gespart haben – ihr Verbrauch im Zeitraum, umgerechnet (AN-0008)
@@ -653,7 +666,7 @@ async def async_verbrauch_wetter(
     zr = zeitraum_der_baustelle(entry, art, heute, versatz)
     aufl = vw.aufloesung(art, aufloesung)
     q = quelle(hass, entry)
-    container = [b for b in q.bereiche if b["art"] == ART_CONTAINER and (bereich is None or b["id"] == bereich)]
+    container = [b for b in q.bereiche if b["art"] == ART_CONTAINER and not b.get("abgezogen") and (bereich is None or b["id"] == bereich)]
 
     async def stunden(z: a.Zeitraum) -> list[vw.Stunde]:
         start, ende = a.mitternacht(z.von, zone), min(a.mitternacht(z.bis, zone), dt_util.now() + timedelta(hours=1))

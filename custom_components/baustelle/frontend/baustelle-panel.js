@@ -5881,7 +5881,7 @@ function abrechnung(p4, z2) {
   const wann2 = p4.zrText(z2, vs);
   return b2`<div class="glas-panel block"><div class="block-kopf"><b>Abrechnung nach Firma</b><span class="leise">${wann2} · ${de(preis2, 2)} € je kWh</span></div>
       ${!zeilen ? LAEDT9 : !zeilen.length ? b2`<div class="leer">Noch kein Verbrauch in diesem Zeitraum</div>` : zeilen.map((f3) => b2`<div class="ab-firma ${f3.eigen ? "eigen" : ""}"><div class="ab-kopf"><b>${f3.firma}</b><span><b>${de(f3.eur, 2)} €</b> <span class="leise">${de(f3.kwh, 0)} kWh · ${de(f3.anteil, 0)} %</span></span></div>
-        ${(f3.container || []).map((x2) => b2`<div class="ab-c"><span>${x2.name}${lauf.length > 1 ? b2` <span class="leise">· ${x2.titel}</span>` : A}</span><span class="leise">${de(x2.kwh, 0)} kWh · ${de(x2.eur, 2)} €</span></div>`)}</div>`)}
+        ${(f3.container || []).map((x2) => b2`<div class="ab-c"><span>${x2.name}${abgezogen(x2)}${lauf.length > 1 ? b2` <span class="leise">· ${x2.titel}</span>` : A}</span><span class="leise">${de(x2.kwh, 0)} kWh · ${de(x2.eur, 2)} €</span></div>`)}</div>`)}
       <button class="knopf" data-art="firma" @click=${() => p4.csv("firma")}>⇩ Abrechnung als CSV</button></div>
     <button class="glas-panel zeile aw-bsd" data-k="bs-detail" @click=${() => p4.bsDetail(p4.d.entry)}><div><b>🏗 Ganze Baustelle seit Beginn</b>
       <div class="leise">Verbrauch je Monat und Container, Abrechnung nach Firma, CSV – auch während sie läuft</div></div><span class="chev">›</span></button>`;
@@ -6061,6 +6061,7 @@ var springe = (p4, k2, detail2) => {
 };
 var reiterLeiste = (p4, cls) => b2`<div class=${cls} role="tablist">${sichtbar2(p4).map((k2) => b2`<button class="glas-panel chip ${awReiter(p4) === k2 ? "on" : ""}" role="tab" aria-selected=${awReiter(p4) === k2} data-sprung=${k2} @click=${() => springe(p4, k2)}>${((t5) => cls === "aw-sprung" ? t5 : t5.split(" ")[0])(AW_ABSCHNITTE.find((x2) => x2[0] === k2)[2])}</button>`)}</div>`;
 var ZU_ABSCHNITT = { ohne: "ersparnis", geraete: "verbrauch", vergleich: "geraete", wetter: "heizperiode", verlauf: "verbrauch" };
+var abgezogen = (c4) => c4.abgezogen ? b2` <small class="amber-t aw-abgezogen">abgezogen ${new Date(c4.abgezogen).toLocaleDateString("de-AT", { day: "2-digit", month: "2-digit" })}</small>` : A;
 function rangListe(p4, A2) {
   const rang = A2 && A2.rangliste || [], max = Math.max(1, ...rang.map((c4) => c4.kwh || 0));
   if (!A2) return LAEDT9;
@@ -6070,7 +6071,7 @@ function rangListe(p4, A2) {
     return b2`<button class="zeile aw-rz" data-id=${c4.bereich} ?disabled=${!hier} @click=${() => {
       if (p4.s.sheet) p4.schliessen();
       p4.awFilter(c4.bereich);
-    }}><span><em>${i7 + 1}</em> ${c4.name}${p4.s.awScope === "alle" ? b2` <small class="leise">${c4.baustelle || ""}</small>` : A}</span>
+    }}><span><em>${i7 + 1}</em> ${c4.name}${abgezogen(c4)}${p4.s.awScope === "alle" ? b2` <small class="leise">${c4.baustelle || ""}</small>` : A}</span>
           <span class="aw-rb"><i style="width:${(c4.kwh || 0) / max * 100}%;background:${farbeVon(hier)}"></i></span><b>${de(c4.kwh, 0)} kWh</b><span class="leise">${de(c4.eur, 2)} € · ${zahl(c4.kwh_h) ? `${de(c4.kwh_h, 2)} kWh/h` : "–"}</span></button>`;
   })}</div>`;
 }
@@ -7357,7 +7358,7 @@ function einblendungen(s4) {
   return s4;
 }
 var STATISCH = "/baustelle_static";
-var SEITE_VERSION = "0.8.208";
+var SEITE_VERSION = "0.8.209";
 var LIT_SHEETS = ["melden", "leistung", "heizzeit-c", "bedarf", "termin", "lernen", "hz", "heizplan", "az", "ausnahme", "az-neu", ...Object.keys(BAUSTELLE_EINBLENDUNGEN), ...Object.keys(EINRICHTUNG_EINBLENDUNGEN), "np-plug", ...Object.keys(INVENTAR_EINBLENDUNGEN), ...Object.keys(ASSISTENT_EINBLENDUNGEN), ...Object.keys(GERAETE_EINBLENDUNGEN), ...Object.keys(HEIZPERIODE_EINBLENDUNGEN), "kk-katalog", ...Object.keys(UEBERSICHT_EINBLENDUNGEN), "aw-detail", "aw-einstellen"];
 var BaustellePanel = class extends i4 {
   static styles = [r(CSS), r(GLAS_CSS), r(INV_CSS), r(ASSISTENT_CSS), r(CS_CSS), r(WAHL_CSS), r(GERAETE_CSS), r(HEIZPERIODE_CSS), r(GRUNDLAGEN_CSS), r(VERLAUF_DETAIL_CSS), r(BASELINE_CSS), r(WISCHEN_CSS), r(START_STIL)];

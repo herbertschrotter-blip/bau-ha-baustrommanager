@@ -27,7 +27,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.engine import Dialect
 
-SCHEMA_VERSION = 11   # 11: Wetterzustand und Wind je Minute (M13); 10: Prognose-Nachweise (BSM-033.06); 9: Inventar (BSM-031); 8: Meldungen je Instanz (BSM-026 8d); 2: JSON als Text; 3: strom_min; 4: sekunden_strom; 5: messwert (BSM-014); 6: Meldung vollständig (BSM-015); 7: Ansichten (BSM-026)
+SCHEMA_VERSION = 12   # 12: Einsatz mit Rolle und Ende, Inventarnummer der Ausrüstung, Statistik-IDs je Geräte-Einsatz (Etappe L); 11: Wetterzustand und Wind je Minute (M13); 10: Prognose-Nachweise (BSM-033.06); 9: Inventar (BSM-031); 8: Meldungen je Instanz (BSM-026 8d); 2: JSON als Text; 3: strom_min; 4: sekunden_strom; 5: messwert (BSM-014); 6: Meldung vollständig (BSM-015); 7: Ansichten (BSM-026)
 
 metadata = MetaData()
 
@@ -163,12 +163,15 @@ container_einsatz = Table(
     Column("baustelle_id", String(ID), nullable=False, index=True),
     Column("bereich_id", String(ID)),
     Column("instanz_id", String(ID)),
+    Column("rolle", String(10)),        # Aufbau 12: Rolle auf dieser Baustelle (POL, MAN …; Etappe L)
+    Column("grund_ende", String(20)),   # Aufbau 12: abgezogen | umgezogen | in_ha_geloescht | ausgeschieden
 )
 
 ausruestung = Table(
     "ausruestung", metadata,
     Column("id", String(ID), primary_key=True),
     Column("typ", String(10), nullable=False),   # Kürzel (PLUG, HZ, TEMP, …)
+    Column("nr", Integer),                       # Aufbau 12: Inventarnummer je Art (P-017 …; Etappe L)
     Column("modell", String(200)),
     Column("kennung", String(255)),              # MAC bzw. HA-Gerät – nur hier, nie im Repo
     Column("status", String(20), nullable=False, default="aktiv"),   # aktiv | inaktiv | verliehen | defekt
@@ -185,6 +188,7 @@ ausruestung_einsatz = Table(
     Column("container_id", String(ID), nullable=False, index=True),
     Column("gg", Integer),                        # Gerätenummer im Container
     Column("geraet_id", String(ID)),              # Unter-Eintrag, falls geschaltet
+    Column("statistik_ids", JSONWERT),            # Aufbau 12: Statistik-IDs in diesem Einsatz (Energie …; Etappe L)
 )
 
 umbenennung = Table(

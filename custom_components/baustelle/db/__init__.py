@@ -61,6 +61,21 @@ async def async_spiegeln(hass: HomeAssistant, struktur: dict[str, Any]) -> None:
     jetzt = dt_util.utcnow()
     db.schreiber.dazu(arbeit("spiegeln", struktur, instanz, jetzt))
     await db.schreiber.async_schreiben()
+    await async_abgezogene_laden(hass, struktur["baustelle"]["entry_id"])
+
+
+async def async_abgezogene_laden(hass: HomeAssistant, baustelle_id: str) -> None:
+    """Etappe L: abgezogene Container der Baustelle aus der Datenbank in die Steuerung (Auswertung, Abrechnung)."""
+    from .stammdaten import abgezogene  # noqa: PLC0415
+
+    db = hass.data.get(DATA_DB)
+    entry = hass.config_entries.async_get_entry(baustelle_id)
+    st = getattr(entry, "runtime_data", None) if entry is not None else None
+    if db is None or st is None:
+        return
+    liste = await db.async_ausfuehren(lambda v: abgezogene(v, baustelle_id))
+    if liste is not None:
+        st.abgezogen = {x["id"]: x for x in liste if x["id"] not in st.bereiche}
 
 
 async def async_entfernen(hass: HomeAssistant, baustelle_id: str) -> None:

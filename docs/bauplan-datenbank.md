@@ -77,6 +77,11 @@ Jede Zeile mit Messwerten trägt `baustelle_id`, damit Abfragen über Instanzen 
 `ausruestung_einsatz`, `umbenennung`; dazu `bereich.container_id`, `geraet.ausruestung_id`, `firma.kuerzel` und die
 Ansicht `v_inventar`. Einzelheiten in `bauplan-inventar.md` §2.
 
+**Aufbau 12 (Etappe L, `docs/bauplan-einsatz.md` §4):** `container_einsatz.rolle` und `grund_ende` (abgezogen, umgezogen,
+`in_ha_geloescht`, ausgeschieden), `ausruestung.nr` (Inventarnummer je Art), `ausruestung_einsatz.statistik_ids`. Ein in HA
+gelöschter Container bekommt beim Spiegeln seinen Einsatz beendet (Ende = letzter Verbrauch seiner Geräte); abgezogene
+Container zählen in Auswertung und Abrechnung über eigene Statistik-IDs `baustelle_abgezogen:<bereich>:<art>` weiter.
+
 Container, Geräte und Baustellen legt weiter HA an (Config-/Subentry-Flows – das verlangt HA); die Datenbank spiegelt
 sie bei jedem Start und jeder Änderung. Entfernt wird nie gelöscht, sondern `entfernt` gesetzt – alte Messwerte bleiben
 zuordenbar. Termine und Urlaub bleiben in den HA-Kalendern (dort gepflegt); Wetter kommt von HA.

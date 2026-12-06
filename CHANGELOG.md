@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.8.209] – 2026-12-07
+
+- Behoben (Etappe L, `docs/bauplan-einsatz.md`): Ein **Container, der die Baustelle verlassen hat**, fehlte in Auswertung,
+  Rangliste und Abrechnung – auch sein Verbrauch bis zum Abtransport. Er zählt jetzt bis zum Abziehen weiter (Werte aus der
+  eigenen Datenbank) und steht dort mit „abgezogen TT.MM.“.
+- Neu: Wird ein Container **in Home Assistant gelöscht** (am Baustrommanager vorbei), endet sein Einsatz im Inventar
+  von selbst – mit dem letzten Verbrauch seiner Geräte, Grund „in HA gelöscht“; die Einsätze seiner Geräte enden gleich.
+- Datenbank Aufbau 12: Einsatz mit Rolle und Grund des Endes, Inventarnummer der Geräte, Statistik-IDs je Geräte-Einsatz
+  (Vorbereitung für Abziehen, Umziehen und die Nummern `C-/P-/T-/K-NNN`).
+
 ## [0.8.208] – 2026-12-06
 
 - Geändert (Herbert 06.12.2026): Eine **Energiesignatur** braucht nur noch **5 ganze Tage** statt 10 – mit Automatik

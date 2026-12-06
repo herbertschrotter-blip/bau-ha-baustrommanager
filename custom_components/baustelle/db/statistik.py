@@ -34,6 +34,13 @@ if TYPE_CHECKING:
     from .verbindung import Datenbank
 
 QUELLE_DATENBANK, QUELLE_STATISTIK = "datenbank", "statistik"
+ABGEZOGEN = "baustelle_abgezogen:"   # Etappe L: Statistik-ID eines abgezogenen Containers „baustelle_abgezogen:<bereich>:<art>“
+ABGEZOGEN_ARTEN = {"energie": "energie_bereich", "kosten": "kosten_bereich", "heizzeit": "heizzeit", "heizzeit_strom": "strom"}
+
+
+def abgezogen_id(bereich_id: str, key: str) -> str:
+    """Statistik-ID für einen Container, den es in HA nicht mehr gibt (nur die eigene Datenbank kennt sie)."""
+    return f"{ABGEZOGEN}{bereich_id}:{key}"
 HEUTE_FRISCH_S = 60   # Tagessumme von heute höchstens so alt (sonst vor dem Antworten neu rechnen)
 _heute_gerechnet: dict[str, float] = {}
 
@@ -77,6 +84,10 @@ def _ziele(hass: HomeAssistant, ids: Iterable[str]) -> dict[str, Ziel]:
             merken(f"{gid}_pumpzyklen", "zyklen", gid)
             if g.energie and g.energie in gesucht:
                 ziele[g.energie] = Ziel("energie_geraet", st, gid)
+        for bid in st.abgezogen:   # Etappe L: abgezogene Container aus Minuten und Tagessummen
+            for key, art in ABGEZOGEN_ARTEN.items():
+                if (sid := abgezogen_id(bid, key)) in gesucht:
+                    ziele[sid] = Ziel(art, st, bid)
     return ziele
 
 

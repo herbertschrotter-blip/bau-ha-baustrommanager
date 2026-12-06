@@ -133,9 +133,24 @@ def _schritt_11(verbindung: Connection) -> None:
             verbindung.execute(text(f'ALTER TABLE "wetter_minute" ADD COLUMN "{spalte}" {typ}'))
 
 
+# Aufbau 12 (Etappe L, docs/bauplan-einsatz.md §4): Einsatz mit Rolle und Grund des Endes, Inventarnummer der Ausrüstung,
+# Statistik-IDs je Geräte-Einsatz – nullable, alte Zeilen bleiben leer
+EINSATZ_SPALTEN = (("container_einsatz", "rolle", "VARCHAR(10)"), ("container_einsatz", "grund_ende", "VARCHAR(20)"),
+                   ("ausruestung", "nr", "INTEGER"), ("ausruestung_einsatz", "statistik_ids", "TEXT"))
+
+
+def _schritt_12(verbindung: Connection) -> None:
+    """Spalten für Einsätze (Etappe L); alte Zeilen bleiben NULL."""
+    for tabelle, spalte, typ in EINSATZ_SPALTEN:
+        if spalte not in {c["name"] for c in inspect(verbindung).get_columns(tabelle)}:
+            if spalte == "statistik_ids" and verbindung.dialect.name == "postgresql":
+                typ = "JSON"   # wie JSONWERT im Schema
+            verbindung.execute(text(f'ALTER TABLE "{tabelle}" ADD COLUMN "{spalte}" {typ}'))
+
+
 SCHRITTE: dict[int, Callable[[Connection], None]] = {1: _schritt_1, 2: _schritt_2, 3: _schritt_3, 4: _schritt_4, 5: _schritt_5,
                                                      6: _schritt_6, 7: _schritt_7, 8: _schritt_8, 9: _schritt_9,
-                                                     10: _schritt_10, 11: _schritt_11}
+                                                     10: _schritt_10, 11: _schritt_11, 12: _schritt_12}
 
 
 ALT_INTEGRATION = "_integration"   # bis Aufbau 7: Daten der ganzen Integration (Ticket-Zähler, Merker) ohne Instanz
