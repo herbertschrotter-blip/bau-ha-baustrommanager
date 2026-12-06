@@ -47,6 +47,7 @@ import { UEBERSICHT_EINBLENDUNGEN } from './ansichten/einblendungen-uebersicht.j
 import { auswertungVorlage, awDetailEinblendung, awEinstellenEinblendung, awReihe } from './ansichten/auswertung.js';
 import { WISCHEN_CSS, wischTaste, wischenAn } from './ansichten/wischen.js';
 import { START_STIL } from './ansichten/start.js';
+import { EXPERTE_CSS, dashboardVorlage, dashStandard, experteHuelle, leitstandVorlage, lokalSetzen } from './experte.js';
 
 const CSS = `/* Wetter */
 .wetter .wjetzt { display: flex; align-items: center; gap: 14px; }
@@ -1093,7 +1094,7 @@ const STATISCH = '/baustelle_static';
 const SEITE_VERSION = __BAUSTELLE_VERSION__;   // Version dieser Seite – beim Bauen aus version.json (tools/changelog.py → bauen.mjs, BSM-022)
 const LIT_SHEETS = ['melden', 'leistung', 'heizzeit-c', 'bedarf', 'termin', 'lernen', 'hz', 'heizplan', 'az', 'ausnahme', 'az-neu', ...Object.keys(BAUSTELLE_EINBLENDUNGEN), ...Object.keys(EINRICHTUNG_EINBLENDUNGEN), 'np-plug', ...Object.keys(INVENTAR_EINBLENDUNGEN), ...Object.keys(ASSISTENT_EINBLENDUNGEN), ...Object.keys(GERAETE_EINBLENDUNGEN), ...Object.keys(HEIZPERIODE_EINBLENDUNGEN), 'kk-katalog', ...Object.keys(UEBERSICHT_EINBLENDUNGEN), 'aw-detail', 'aw-einstellen'];   // Einblendungen, die Lit zeichnet (BSM-022 2a.2, 3d)
 class BaustellePanel extends LitElement {
-  static styles = [unsafeCSS(CSS), unsafeCSS(GLAS_CSS), unsafeCSS(INV_CSS), unsafeCSS(ASSISTENT_CSS), unsafeCSS(CS_CSS), unsafeCSS(WAHL_CSS), unsafeCSS(GERAETE_CSS), unsafeCSS(HEIZPERIODE_CSS), unsafeCSS(GRUNDLAGEN_CSS), unsafeCSS(VERLAUF_DETAIL_CSS), unsafeCSS(BASELINE_CSS), unsafeCSS(WISCHEN_CSS), unsafeCSS(START_STIL)];   // BSM-022 2b: Stile über Lit (adoptedStyleSheets)
+  static styles = [unsafeCSS(CSS), unsafeCSS(GLAS_CSS), unsafeCSS(INV_CSS), unsafeCSS(ASSISTENT_CSS), unsafeCSS(CS_CSS), unsafeCSS(WAHL_CSS), unsafeCSS(GERAETE_CSS), unsafeCSS(HEIZPERIODE_CSS), unsafeCSS(GRUNDLAGEN_CSS), unsafeCSS(VERLAUF_DETAIL_CSS), unsafeCSS(BASELINE_CSS), unsafeCSS(WISCHEN_CSS), unsafeCSS(START_STIL), unsafeCSS(EXPERTE_CSS)];   // BSM-022 2b: Stile über Lit (adoptedStyleSheets)
   constructor() {
     super();
     this.s = einblendungen({ view: 'uebersicht', cid: null, sheet: null, chart: 'temp', verlauf: 'aktiv' });
@@ -1201,6 +1202,44 @@ class BaustellePanel extends LitElement {
       delete this.cache['p:' + (this.d && this.d.entry)];
     } catch (e) { this.fehler = (e && (e.message || e.code)) || String(e); if (!this.roh) this.roh = null; }
     this._vorhersageAbo(); this._stimmung(); this._adresse(); this._auffrischen(); this._versionPruefen();
+    this._globalLaden();
+  }
+  /* Expertenmodus (Mockup experte.html): einmal global für die Integration (`baustelle/global`), Dashboard je Benutzer
+     (HA speichert es beim Benutzer: frontend/user_data); ohne Antwort bleibt die gewohnte Seite */
+  get experte() { return !!(this._global && this._global.experte); }
+  async _globalLaden() {
+    if (!this._hass) return;
+    lokalSetzen(t => this.lokal(t) || '');
+    try {
+      const g = await this._hass.callWS({ type: 'baustelle/global' });
+      if (this._dash === undefined) {
+        this._dash = null;
+        try { const u = await this._hass.callWS({ type: 'frontend/get_user_data', key: 'baustelle_dashboard' }); this._dash = (u && Array.isArray(u.value)) ? u.value : null; } catch (e) { this._dash = null; }
+      }
+      const vorher = this.experte; this._global = g || null;
+      if (this.experte !== vorher) this._experteAnwenden(true);
+    } catch (e) { /* ältere Integration ohne baustelle/global: gewohnte Seite */ }
+  }
+  _experteAnwenden(wechsel) {
+    if (this.wurzel) this.wurzel.classList.toggle('ex', this.experte);
+    if (wechsel && this.experte && this.s.view === 'uebersicht') this.s.view = 'ex-dashboard';
+    if (wechsel && !this.experte && this.s.view.startsWith('ex-')) this.s.view = 'uebersicht';
+    this.neuZeichnen(true);
+  }
+  async experteSetzen(an) {
+    try {
+      this._global = await this._hass.callWS({ type: 'baustelle/global_setzen', experte: !!an });
+      this._experteAnwenden(true); this.toast(an ? 'Expertenmodus ein – für alle Benutzer' : 'Expertenmodus aus – gewohnte Seite für alle');
+    } catch (e) { this.toast(`Nicht geändert: ${(e && e.message) || e}`); }
+  }
+  dashListe() { return this._dash || (this._global && this._global.dashboard_standard) || dashStandard(); }
+  dashAendern(fn) {
+    const L = this.dashListe().map(w => ({ ...w })); fn(L); this._dash = L; this.neuZeichnen();
+    this._hass.callWS({ type: 'frontend/set_user_data', key: 'baustelle_dashboard', value: L }).catch(() => this.toast('Dashboard nicht gespeichert'));
+  }
+  async dashAlsStandard() {
+    try { this._global = await this._hass.callWS({ type: 'baustelle/global_setzen', dashboard_standard: this.dashListe() }); this.toast('Diese Anordnung gilt jetzt als Standard für alle'); }
+    catch (e) { this.toast(`Nicht gespeichert: ${(e && e.message) || e}`); }
   }
   /* Neuere Version als diese Seite? HA nach dem Neustart (struktur) oder eingespielt ohne Neustart (changelog.json auf der Platte) */
   _versionPruefen() {
@@ -2393,7 +2432,8 @@ class BaustellePanel extends LitElement {
     const aktivTab = S.view === 'container' ? 'uebersicht' : S.view === 'bsdetail' ? 'verlauf' : ['ueber', 'dev'].includes(S.view) ? 'einst' : S.view;
     let seite;
     const LIT = { ueber: () => ueberVorlage(this), dev: () => devVorlage(this), verlauf: () => verlaufVorlage(this), bsdetail: () => bsdetailVorlage(this), pumpen: () => pumpenVorlage(this), heizung: () => heizungVorlage(this), einst: () => einstellungenVorlage(this), uebersicht: () => uebersichtVorlage(this), auswertung: () => auswertungVorlage(this),   // Ansichten, die schon Lit-Vorlagen sind (BSM-022 3a ff.)
-      container: () => this.b.pumpe ? schachtVorlage(this) : containerVorlage(this) };
+      container: () => this.b.pumpe ? schachtVorlage(this) : containerVorlage(this),
+      'ex-dashboard': () => dashboardVorlage(this), 'ex-leitstand': () => leitstandVorlage(this) };
     if (!this.roh) seite = ladenVorlage(this.fehler);
     else if (!this.d && !['verlauf', 'bsdetail', 'ueber'].includes(S.view)) seite = leerVorlage(this);
     else seite = (LIT[S.view] || LIT.uebersicht)();
@@ -2415,6 +2455,9 @@ class BaustellePanel extends LitElement {
     else if (S.sheet && S.sheet.art === 'aw-einstellen') sheet = awEinstellenEinblendung(this, S.sheet);
     else if (S.sheet && UEBERSICHT_EINBLENDUNGEN[S.sheet.art]) sheet = UEBERSICHT_EINBLENDUNGEN[S.sheet.art](this, S.sheet);
     const meldenKnopf = (cls, fn) => html`<button class="melden-knopf ${cls}" title="Fehler, Wunsch oder Anregung melden" aria-label="Melden" @click=${fn}>${unsafeHTML(ICON_MELDEN)}</button>`;
+    if (this.experte) return experteHuelle(this, keyed(`${S.view}:${S.cid || ''}`, html`<div class="seite">${this.versionHinweis()}${this.nurLesenHinweis()}${seite}</div>`),
+      html`${melden && this.roh && S.sheet && S.sheet.art !== 'melden' ? meldenKnopf('im-sheet', () => this.meldenAuf()) : nothing}${sheet}`,
+      melden && this.roh && !S.sheet ? meldenKnopf('glas-panel', () => this.meldenAuf()) : nothing);
     return html`<div class="scroll">${keyed(`${S.view}:${S.cid || ''}`, html`<div class="seite ${neu ? 'rein' : ''}">${this.versionHinweis()}${this.nurLesenHinweis()}${seite}</div>`)}</div>
       ${this._narrow ? html`<button class="menue-knopf glas-panel" aria-label="Seitenleiste" title="Seitenleiste" @click=${() => this.dispatchEvent(new Event('hass-toggle-menu', { bubbles: true, composed: true }))}>☰</button>` : nothing}
       <nav class="glas-nav glas-panel ${tabs.length > 5 ? 'sechs' : ''}">${tabs.map(([k, t]) => k === 'einst'
@@ -2426,6 +2469,7 @@ class BaustellePanel extends LitElement {
       ${melden && this.roh && !S.sheet ? meldenKnopf('glas-panel', () => this.meldenAuf()) : nothing}`;
   }
   updated() {
+    if (this.wurzel) this.wurzel.classList.toggle('ex', this.experte);   // Expertenmodus: nüchterner Stil (EXPERTE_CSS)
     if (!this.ui) return;
     this.ui.classList.toggle('nur-lesen', this.nurLesen());
     const sc = this.ui.querySelector('.scroll'); if (sc && this._neu) sc.scrollTop = 0;

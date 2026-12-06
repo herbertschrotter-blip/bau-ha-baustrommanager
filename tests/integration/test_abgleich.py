@@ -392,6 +392,9 @@ def _ohne_ausfuehren(hass: HomeAssistant, m: dict[str, Any], fehler: list[str]) 
         for eid in m["entity_ids"]:
             if hass.states.get(eid) is None:
                 fehler.append(f"{typ}: Entität {eid} gibt es nicht")
+    elif typ in ("frontend/get_user_data", "frontend/set_user_data"):   # Dashboard des Expertenmodus je Benutzer (HA selbst)
+        if m.get("key") != "baustelle_dashboard":
+            fehler.append(f"{typ}: Schlüssel {m.get('key')}")
     elif typ != "baustelle/struktur":
         fehler.append(f"unbekannter Befehl der Seite: {typ}")
 

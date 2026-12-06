@@ -123,3 +123,19 @@ async def test_rangliste_und_abrechnung_mit_abgezogenem(hass: HomeAssistant, bau
     assert antwort["success"], antwort
     container = [c for f in antwort["result"]["firmen"] for c in f["container"]]
     assert any(c["bereich"] == C2 and c.get("abgezogen") for c in container)
+
+
+async def test_expertenmodus_global(hass: HomeAssistant, baustelle, hass_ws_client, hass_admin_user) -> None:
+    """Expertenmodus (Mockup experte.html): einmal global für die Integration, ändern nur Admins, bleibt gespeichert."""
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "baustelle/global"})
+    assert (await ws.receive_json())["result"] == {"experte": False, "dashboard_standard": None}
+    await ws.send_json({"id": 2, "type": "baustelle/global_setzen", "experte": True, "dashboard_standard": [{"id": "k-kosten", "g": "S"}]})
+    antwort = await ws.receive_json()
+    assert antwort["success"] and antwort["result"]["experte"] is True
+    await ws.send_json({"id": 3, "type": "baustelle/global"})
+    assert (await ws.receive_json())["result"]["dashboard_standard"] == [{"id": "k-kosten", "g": "S"}]
+    hass_admin_user.groups = []   # kein Admin mehr
+    await ws.send_json({"id": 4, "type": "baustelle/global_setzen", "experte": False})
+    antwort = await ws.receive_json()
+    assert not antwort["success"] and antwort["error"]["code"] == "unauthorized"

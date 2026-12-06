@@ -459,6 +459,11 @@ function beispielHass({ STRUKTUR, REFERENZ = false, ZUSTAENDE = null, VEKTOR = {
         case 'baustelle/oeffnungen': return oeffnungen(m);   // Tür/Fenster offen im Tagesdiagramm (Mockup tuer-diagramm, Variante A)   // BSM-014: Verlauf aus der Datenbank
         case 'baustelle/protokoll': { const b = welt().find(x => x.baustelle.entry_id === m.entry_id); const p = b.laufzeit.protokoll.length ? b.laufzeit.protokoll : [['2026-04-17T12:00:00+02:00', 'einstellung', null, 'Baustelle abgeschlossen – Heizung aus, Werte gespeichert'], ['2026-03-03T06:00:00+02:00', 'warnung', `${m.entry_id}-3`, 'Frostgefahr 3,8 °C trotz Frostschutz'], ['2026-03-02T11:00:00+02:00', 'ok', `${m.entry_id}-3`, 'wieder über 5 °C']];
           return [...p, ...p.map(e => [e[0].replace('2026-09-2', '2026-09-1'), ...e.slice(1)])].slice(0, m.limit); }
+        // Expertenmodus (Mockup experte.html): global je Integration, Dashboard je Benutzer (frontend/user_data)
+        case 'baustelle/global': return { experte: !!(typeof window !== 'undefined' && window.baustelleExperte), dashboard_standard: null };
+        case 'baustelle/global_setzen': if (typeof window !== 'undefined' && 'experte' in m) window.baustelleExperte = m.experte; return { experte: !!(typeof window !== 'undefined' && window.baustelleExperte), dashboard_standard: m.dashboard_standard || null };
+        case 'frontend/get_user_data': return { value: null };
+        case 'frontend/set_user_data': return null;
         case 'baustelle/meldungen': return JSON.parse(JSON.stringify(meldungen));
         case 'baustelle/meldung': if (m.aktion === 'bild') return { url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 16"><rect width="9" height="16" fill="#456"/></svg>') };   // WU-0016
           return { ok: true, ...(m.aktion === 'neu' ? { ticket: 'FE-0099' } : {}) };

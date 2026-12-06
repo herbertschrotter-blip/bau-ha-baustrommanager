@@ -100,7 +100,7 @@ function bericht(p) {
         <button class="zeile" @click=${() => p.berichtSenden()}><span class="blau">Jetzt senden</span></button>` : nothing}</div>`;
 }
 
-const ansicht = p => { const e = p.d.e; return liste('Ansicht', html`${zeile('Erklärungen anzeigen', schalterVorlage(e.erklaer, () => p.einstellungUmschalten('erklaer')), 'kurze Texte „ⓘ“ unter Heizung, Pumpen und Auswertung')}${zeile('Melden-Knopf', schalterVorlage(e.melden, () => p.einstellungUmschalten('melden')), 'kleiner Knopf in jedem Fenster für Fehler, Wünsche und Anregungen')}`); };
+const ansicht = p => { const e = p.d.e; return html`${liste('Darstellung der Integration', html`${zeile('Expertenmodus', schalterVorlage(p.experte, () => p.experteSetzen(!p.experte), 'nur-admin'), 'nüchterne Ansicht für die Firma: Navigation, Tabellen, Dashboard – gilt für alle Benutzer, ändern nur Admins')}`)}${liste('Ansicht', html`${zeile('Erklärungen anzeigen', schalterVorlage(e.erklaer, () => p.einstellungUmschalten('erklaer')), 'kurze Texte „ⓘ“ unter Heizung, Pumpen und Auswertung')}${zeile('Melden-Knopf', schalterVorlage(e.melden, () => p.einstellungUmschalten('melden')), 'kleiner Knopf in jedem Fenster für Fehler, Wünsche und Anregungen')}`)}`; };
 
 function entwicklung(p) {
   const dev = (p.s.evDev || 'meldungen') === 'meldungen', setze = k => { p.s.evDev = k; p.neuZeichnen(); };
@@ -110,10 +110,11 @@ function entwicklung(p) {
 
 
 /* UI-Bericht Maßnahme 5: Abschnitte der Gruppen (Überschrift, Schlüssel der Gruppen) */
-const ABSCHNITTE = [['Baustelle', ['baustelle']], ['Heizung & Container', ['heizung', 'notprogramm', 'geraete']], ['Pumpen', ['pumpen']],
+export const EINST_ABSCHNITTE = [['Baustelle', ['baustelle']], ['Heizung & Container', ['heizung', 'notprogramm', 'geraete']], ['Pumpen', ['pumpen']],
   ['Strom & Kosten', ['strom', 'firmen']], ['Meldungen & Bericht', ['meldungen', 'bericht']], ['System', ['app', 'dev', 'ueber']]];
 
 /* Gruppen: Schlüssel, Symbol, Titel, Kurzwert, Inhalt */
+export function einstellungsGruppen(p) { return gruppen(p); }
 function gruppen(p) {
   const d = p.d, e = d.e, M = p.meldungen(), P = d.bereiche.filter(b => b.pumpe);
   const mAn = Object.keys(ARTEN).filter(k => e[k]).length;
@@ -128,14 +129,14 @@ function gruppen(p) {
     { k: 'firmen', ic: '🏢', t: 'Firmen', kurz: `${d.firmen.length} ${d.firmen.length === 1 ? 'Firma' : 'Firmen'} für die Abrechnung`, inhalt: () => firmen(p) },
     { k: 'meldungen', ic: '🔔', t: 'Meldungen', kurz: `${mAn} von ${Object.keys(ARTEN).length} an${e.empfaenger ? ` · ${e.empfaenger}` : ''}`, inhalt: () => meldungen(p) },
     { k: 'bericht', ic: '📊', t: 'Bericht', kurz: { aus: 'aus', woche: 'jede Woche', monat: 'jeden Monat', beides: 'Woche und Monat' }[e.bericht] || e.bericht, inhalt: () => bericht(p) },
-    { k: 'app', ic: '🖥', t: 'Ansicht', kurz: `Erklärungen ${e.erklaer ? 'an' : 'aus'} · Melden-Knopf ${e.melden ? 'an' : 'aus'}`, inhalt: () => ansicht(p) },
+    { k: 'app', ic: '🖥', t: 'Ansicht', kurz: `${p.experte ? 'Expertenmodus · ' : ''}Erklärungen ${e.erklaer ? 'an' : 'aus'} · Melden-Knopf ${e.melden ? 'an' : 'aus'}`, inhalt: () => ansicht(p) },
     { k: 'dev', ic: '🛠', t: 'Entwicklung', kurz: `${offen} offene Meldungen · Diagnose`, inhalt: () => entwicklung(p) },
     { k: 'ueber', ic: 'ℹ', t: 'Über', kurz: `Version ${p.seiteVersion}`, inhalt: () => ueberVorlage(p, { mitZurueck: false }) },
   ];
 }
 
 /* Gruppen nach Abschnitten: [Überschrift, Gruppen] */
-const nachAbschnitt = G => ABSCHNITTE.map(([t, K]) => [t, K.map(k => G.find(x => x.k === k)).filter(Boolean)]).filter(([, L]) => L.length);
+const nachAbschnitt = G => EINST_ABSCHNITTE.map(([t, K]) => [t, K.map(k => G.find(x => x.k === k)).filter(Boolean)]).filter(([, L]) => L.length);
 
 export function einstellungenVorlage(p) {
   if (p.s.evGruppe === 'inventar' || p.s.evGruppe === 'container') { p.s.gerReiter = p.s.evGruppe; p.s.evGruppe = 'geraete'; }   // frühere Gruppen sind Reiter von Container & Geräte

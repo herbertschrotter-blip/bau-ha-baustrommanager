@@ -25,7 +25,7 @@ from . import auswertung
 from .const import ART_CONTAINER, CONF_FUEHLER, DOMAIN, EVENT_PROTOKOLL, STATUS_AKTIV
 from .daten import freie_schalter, offen, struktur
 from .db import DATA_DB, async_spiegeln, einstellung_merken, ereignis_merken
-from .einstellungen import ART_TEXT, EIGEN, TICKET_OFFEN, TICKET_STATUS, Meldungen
+from .einstellungen import ART_TEXT, EIGEN, TICKET_OFFEN, TICKET_STATUS, GlobalEinstellungen, Meldungen
 from .funktionen.heizung import Heizung
 from .funktionen.heizung import hochrechnung as hochrechnung_heizung, prognose_schatten, prognose_v2 as prognose_v2_heizung
 from .logik.prognose_typen import MODELL_VERSION
@@ -50,6 +50,7 @@ URL_PANEL = "baustelle"
 URL_STATISCH = "/baustelle_static"
 WEBCOMPONENT = "baustelle-panel"
 DATA_MELDUNGEN = f"{DOMAIN}_meldungen"
+DATA_GLOBAL = f"{DOMAIN}_global"
 DATA_VERSION = f"{DOMAIN}_version"
 
 UHRZEIT = vol.All(cv.string, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$"))
@@ -293,8 +294,9 @@ async def async_panel_anmelden(hass: HomeAssistant, version: str) -> None:
     )
     hass.data[DATA_VERSION] = version
     hass.data[DATA_MELDUNGEN] = Meldungen(hass)
+    hass.data[DATA_GLOBAL] = GlobalEinstellungen(hass)
     hass.async_create_task(hass.data[DATA_MELDUNGEN].async_laden(), "baustelle_meldungen_laden")  # lesbare Kopie beim Start
-    for befehl in (ws_struktur, ws_setzen, ws_liste, ws_aktion, ws_bericht, ws_protokoll, ws_meldungen, ws_meldung,
+    for befehl in (ws_struktur, ws_global, ws_global_setzen, ws_setzen, ws_liste, ws_aktion, ws_bericht, ws_protokoll, ws_meldungen, ws_meldung,
                    ws_auswertung, ws_verbrauch_wetter, ws_abrechnung, ws_ohne, ws_tagesverlauf, ws_prognose_v2, ws_statistik, ws_zaehler_korrigieren, ws_verlauf, ws_oeffnungen, ws_notprogramm_pruefen, ws_notprogramm_probe,
                    *INVENTAR_BEFEHLE, *UMBENENNEN_BEFEHLE, *GERAETE_BEFEHLE, *ASSISTENT_BEFEHLE):
         websocket_api.async_register_command(hass, befehl)
@@ -1180,6 +1182,28 @@ async def ws_oeffnungen(hass: HomeAssistant, connection: websocket_api.ActiveCon
     liste = oeffnungen_logik.oeffnungen(verlaeufe, von, ende)
     ergebnis["oeffnungen"] = oeffnungen_logik.fuer_seite(liste, dt_util.get_default_time_zone(), laufend, ende)
     connection.send_result(msg["id"], ergebnis)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "baustelle/global"})
+@websocket_api.async_response
+async def ws_global(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Einstellungen der ganzen Integration: Expertenmodus, Standard-Dashboard (Mockup experte.html)."""
+    connection.send_result(msg["id"], await hass.data[DATA_GLOBAL].async_laden())
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "baustelle/global_setzen",
+    vol.Optional("experte"): bool,
+    vol.Optional("dashboard_standard"): vol.Any(None, [{vol.Required("id"): str, vol.Required("g"): vol.In(["S", "M", "L"])}]),
+})
+@websocket_api.async_response
+async def ws_global_setzen(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Expertenmodus ein/aus bzw. Standard-Dashboard für alle – nur Admins (gilt für alle Benutzer)."""
+    if not (connection.user and connection.user.is_admin):
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, "Nur Admins dürfen das für alle ändern")
+        return
+    werte = {k: msg[k] for k in ("experte", "dashboard_standard") if k in msg}
+    connection.send_result(msg["id"], await hass.data[DATA_GLOBAL].async_setzen(werte))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "baustelle/meldungen", vol.Optional("entry_id"): vol.Any(None, str)})

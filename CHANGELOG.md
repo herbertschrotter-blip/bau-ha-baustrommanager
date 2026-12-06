@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.210] – 2026-12-07
+
+- Neu (Mockup `mockups/experte.html`, abgenommen 06.12.2026): **Expertenmodus** – eine nüchterne Ansicht für die Firma,
+  einmal **global für die ganze Integration** unter ⚙ › Ansicht › „Darstellung der Integration“ ein- oder ausgeschaltet
+  (nur Admins; startet aus). Navigation links mit allen Bereichen (Dashboard, Leitstand, Container, Heizung, Pumpen,
+  Verlauf, Auswertung & Abrechnung und jede Gruppe der Einstellungen), Kopfleiste mit Baustelle, Suche in der Navigation
+  und Zustand, Statusleiste, Einblendungen rechts; ohne Himmel, Glas und Emojis, im HA-Standard-Theme hell und dunkel.
+- Neu: **Leitstand** – Kennzahlen und Container als Tabelle (Zustand, Ist, Soll, Modus, kW, Firma), offene Warnungen und
+  letzte Ereignisse; eine Zeile öffnet den Container.
+- Neu: **Dashboard** mit Kacheln aus einem Katalog (Kennzahlen, Diagramme, Listen), Zeitraum wählbar, Anordnen (Größe
+  S/M/L, Reihenfolge, entfernen); je Benutzer gespeichert, „Als Standard für alle“ gibt Admins die Anordnung für alle vor.
+
 ## [0.8.209] – 2026-12-07
 
 - Behoben (Etappe L, `docs/bauplan-einsatz.md`): Ein **Container, der die Baustelle verlassen hat**, fehlte in Auswertung,

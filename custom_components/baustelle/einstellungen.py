@@ -37,6 +37,7 @@ STORE_VERSION = 2
 SPEICHER_VERZOEGERUNG_S = 2
 PROTOKOLL_MAX = 1000
 MELDUNGEN_KEY = f"{DOMAIN}.meldungen"
+GLOBAL_KEY = f"{DOMAIN}.global"   # Einstellungen der ganzen Integration (Expertenmodus, Standard-Dashboard)
 
 EIGEN = "eigen"
 ANSCHLUSS_STANDARD = "a1"
@@ -377,6 +378,29 @@ def _meldungen_schreiben(ordner: str, liste: list[dict[str, Any]], stand: str) -
     os.makedirs(ordner, exist_ok=True)
     write_utf8_file(os.path.join(ordner, "meldungen.json"), json.dumps(liste, ensure_ascii=False, indent=2) + "\n")
     write_utf8_file(os.path.join(ordner, "meldungen.md"), meldungen_markdown(liste, stand) + "\n")
+
+
+class GlobalEinstellungen:
+    """Einstellungen für die ganze Integration, nicht je Baustelle (Mockup experte.html, Herbert 06.12.2026: der
+    Expertenmodus wird einmal global ein- oder ausgeschaltet). `experte`: nüchterne Ansicht für alle Benutzer;
+    `dashboard_standard`: Kacheln des Dashboards für alle, die ihr eigenes noch nicht geändert haben."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._store: Store[dict[str, Any]] = Store(hass, 1, GLOBAL_KEY)
+        self.daten: dict[str, Any] = {"experte": False, "dashboard_standard": None}
+        self._geladen = False
+
+    async def async_laden(self) -> dict[str, Any]:
+        if not self._geladen:
+            self.daten.update((await self._store.async_load()) or {})
+            self._geladen = True
+        return dict(self.daten)
+
+    async def async_setzen(self, werte: dict[str, Any]) -> dict[str, Any]:
+        await self.async_laden()
+        self.daten.update(werte)
+        await self._store.async_save(self.daten)
+        return dict(self.daten)
 
 
 class Meldungen:

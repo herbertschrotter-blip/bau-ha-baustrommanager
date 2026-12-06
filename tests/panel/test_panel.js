@@ -2567,6 +2567,27 @@ const plusTageT = (iso, n) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTC
   const mockup = path.join(__dirname, '..', '..', 'mockups', 'glas.html');
   erwarte('Master-Mockup aktuell (node mockups/quelle/glas.js)', fs.existsSync(mockup) && fs.readFileSync(mockup, 'utf8').includes(quelle.replace(/<\/script/gi, '<\\/script').trim()));
   if (process.env.BAUSTELLE_AUFRUFE) fs.writeFileSync(process.env.BAUSTELLE_AUFRUFE, JSON.stringify(alleAufrufe, null, 1));
+  /* Expertenmodus (Mockup experte.html, abgenommen 06.12.2026): einmal global für die Integration, Dashboard je Benutzer */
+  {
+    const bereiche = panel.d.bereiche.filter(b => !b.pumpe);
+    erwarte('Expertenmodus aus: gewohnte Seite ohne Hülle', !/class="ex-app/.test(ui.innerHTML));
+    globalThis.window.baustelleExperte = true; panel.gehe('uebersicht'); await panel._globalLaden(); await ruhe();
+    erwarte('Expertenmodus ein (global): Hülle mit Navigation, startet mit dem Dashboard', /class="ex-app/.test(ui.innerHTML) && panel.s.view === 'ex-dashboard' && panel.wurzel.classList.contains('ex'));
+    const nav = [...panel.shadowRoot.querySelectorAll('.ex-nav button')].map(b => b.textContent.trim());
+    erwarte(`Expertenmodus: alle Bereiche in der Navigation – ${nav.join(', ')}`, ['Dashboard', 'Leitstand', 'Container (Karten)', 'Auswertung & Abrechnung', 'Verlauf & Protokoll', 'Baustelle', 'Heizung', 'Container & Geräte', 'Strom & Staffelung', 'Firmen', 'Meldungen', 'Bericht', 'Ansicht', 'Über'].every(t => nav.includes(t)));
+    erwarte('Dashboard: zehn Kacheln als Standard', panel.shadowRoot.querySelectorAll('.ex-dw').length === 10);
+    pruefe('Expertenmodus Dashboard');
+    panel.dashAendern(L => { L.unshift({ id: 'k-heizzeit', g: 'S' }); }); await ruhe();
+    erwarte('Dashboard: Kachel hinzu, beim Benutzer gespeichert', panel.shadowRoot.querySelectorAll('.ex-dw').length === 11 && alleAufrufe.some(a => a.type === 'frontend/set_user_data' && a.key === 'baustelle_dashboard' && a.value.length === 11));
+    panel.gehe('ex-leitstand'); await ruhe();
+    erwarte('Leitstand: eine Zeile je Container', panel.shadowRoot.querySelectorAll('.ex-tab table')[0].querySelectorAll('tbody tr').length === bereiche.length);
+    pruefe('Expertenmodus Leitstand');
+    panel.s.evGruppe = 'app'; panel.gehe('einst'); await ruhe();
+    erwarte('Einstellungen › Ansicht im Expertenmodus: Schalter „Expertenmodus“ (für alle, nur Admins)', /Darstellung der Integration/.test(ui.innerHTML) && /Expertenmodus/.test(ui.innerHTML));
+    await panel.experteSetzen(false); await ruhe();
+    erwarte('Expertenmodus aus: für alle (baustelle/global_setzen), gewohnte Seite', alleAufrufe.some(a => a.type === 'baustelle/global_setzen' && a.experte === false) && !/class="ex-app/.test(ui.innerHTML) && !panel.wurzel.classList.contains('ex'));
+    globalThis.window.baustelleExperte = false;
+  }
   erwarte('Stufe 4: keine data-act-Weiche mehr (ein Ereignisweg)', !ui.innerHTML.includes('data-act=') && typeof panel.klick !== 'function' && typeof panel.eingabe !== 'function' && typeof panel.sheet !== 'function');
   if (fehler.length) { console.log(fehler.slice(0, 40).join('\n')); console.log(`${fehler.length} Fehler`); process.exit(1); }
   if (process.env.BAUSTELLE_KLICKS) fs.writeFileSync(process.env.BAUSTELLE_KLICKS, JSON.stringify(ereignis.zahl.fehlend, null, 1));

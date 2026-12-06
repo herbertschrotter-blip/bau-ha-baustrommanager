@@ -25,7 +25,7 @@ const awDelta = dl => dl === null || dl === undefined ? '' : html`<em class="aw-
 /* ---- Blöcke, die nur die Auswertung zeigt (0.7.8) ---- */
 
 /* Abrechnung: je Firma die Container mit kWh und Kosten im gewählten Zeitraum (rechnet die Integration, Firma je Tag) */
-function abrechnung(p, z) {
+export function abrechnung(p, z) {
   const lauf = p.s.awScope === 'alle' ? p.laufende() : [p.d], preis = p.d.e.preis, vs = p.zrV('aw'), a = p.abDaten(z, undefined, p.d, vs), zeilen = a && (a.firmen || []);
   const wann = p.zrText(z, vs);
   return html`<div class="glas-panel block"><div class="block-kopf"><b>Abrechnung nach Firma</b><span class="leise">${wann} · ${de(preis, 2)} € je kWh</span></div>
@@ -36,14 +36,14 @@ function abrechnung(p, z) {
       <div class="leise">Verbrauch je Monat und Container, Abrechnung nach Firma, CSV – auch während sie läuft</div></div><span class="chev">›</span></button>`;
 }
 
-function leistungHeute(p) {
+export function leistungHeute(p) {
   const d = p.d, Q = d.bereiche.map(b => ({ name: b.name, farbe: farbeVon(b), v: p.verbrauch(d, b.id, 'Tag') }));
   return html`<div class="glas-panel block"><div class="block-kopf"><b>Leistung heute</b><span class="leise">kW je Stunde (Mittel)</span></div>
       <div class="chart-wrap">${Q.some(q => !q.v) ? LAEDT : Q.length ? unsafeHTML(flaeche('kw-heute', Q, STUNDEN, 'kW', 6)) : html`<div class="leer">Noch keine Container</div>`}</div>
       <div class="leise">gestapelt nach Container – oben die ganze Baustelle</div></div>`;
 }
 
-function temperaturen(p) {
+export function temperaturen(p) {
   const d = p.d, tv = p.s.tv || 'heute', C = d.bereiche.filter(b => !b.pumpe && b.fuehler), aid = p.eid(d, d.entry, 'aussen');
   const aussen = { name: 'Außen', farbe: 'var(--ink2)', aussen: true };
   let inhalt;
@@ -177,7 +177,7 @@ const ZU_ABSCHNITT = { ohne: 'ersparnis', geraete: 'verbrauch', vergleich: 'gera
 /* Etappe L: abgezogener Container – zählt bis zum Abziehen (Datum von der Integration) */
 const abgezogen = c => c.abgezogen ? html` <small class="amber-t aw-abgezogen">abgezogen ${new Date(c.abgezogen).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit' })}</small>` : nothing;
 
-function rangListe(p, A) {
+export function rangListe(p, A) {
   const rang = (A && A.rangliste) || [], max = Math.max(1, ...rang.map(c => c.kwh || 0));
   if (!A) return LAEDT;
   return !rang.length ? html`<div class="leer">Noch kein Verbrauch in diesem Zeitraum</div>` : html`<div class="aw-rang-liste"><div class="gruppe">Wer verbraucht was${p.s.awScope === 'alle' ? '' : ' · antippen filtert'}</div>
