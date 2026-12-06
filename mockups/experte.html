@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baustrommanager Expertenmodus</title>
+<!--
+  Mockup „Expertenmodus“ (Herbert 06.12.2026): umschaltbar zur gewohnten Seite, grafisch nüchtern, für den Einsatz in der
+  Firma; Bedienung nach professionellen Programmen (Leitstand/Gebäudeleittechnik wie Desigo CC, Verwaltung wie SAP Fiori,
+  Werkzeuge wie Grafana/Linear): feste Navigation, Tabellen mit Sortieren/Filtern/Mehrfachauswahl, Detailbereich rechts,
+  Eigenschaftsraster statt Kacheln, Statusleiste, Tastenkürzel. Modern, aber nicht verspielt: keine Glas-Effekte, kein Wetter-
+  Himmel, keine Emojis – Farbe nur für Zustände.
+  Enthält alle Bereiche der heutigen Seite (Navigation links). Beispieldaten im Mockup (Namen schon nach Etappe L: C-/P-/T-/K-NNN).
+  Tokens: HA-Standard-Theme (Profil, Mockup.Designquelle) – dieselben Werte wie mockups/baustelle.html.
+  Ansichten: Desktop und 390 px (Vorführ-Leiste oben).
+  06.12.2026 (Herbert): Dashboard mit wählbaren, filterbaren Kacheln; mehr Diagramme je Bereich; Expertenmodus wird einmal
+  global in den Einstellungen der Integration ein- oder ausgeschaltet (kein Umschalter je Benutzer).
+-->
+<style>
+:root {
+  --primary-color: #03a9f4; --accent-color: #ff9800;
+  --primary-background-color: #fafafa; --secondary-background-color: #e5e5e5; --card-background-color: #ffffff;
+  --primary-text-color: #212121; --secondary-text-color: #727272; --divider-color: rgba(0, 0, 0, .12);
+  --error-color: #db4437; --warning-color: #ffa600; --success-color: #43a047; --info-color: #039be5;
+  --app-header-background-color: #03a9f4; --app-header-text-color: #ffffff;
+}
+.dunkel {
+  --primary-background-color: #111111; --secondary-background-color: #282828; --card-background-color: #1c1c1c;
+  --primary-text-color: #e1e1e1; --secondary-text-color: #9b9b9b; --divider-color: rgba(225, 225, 225, .12);
+  --app-header-background-color: #101e24; --app-header-text-color: #e1e1e1;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; }
+body { font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #8a8f94; color: var(--primary-text-color); }
+.num, td.n, .kpi b, .mono { font-variant-numeric: tabular-nums; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+button, select, input { font: inherit; color: inherit; }
+
+/* Vorführ-Leiste (nur Mockup) */
+.demo { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 6px 12px; background: #2b2f33; color: #ddd; font-size: 12px; }
+.demo b { color: #fff; } .demo select, .demo button { background: #3a3f44; border: 1px solid #555; border-radius: 4px; padding: 2px 6px; color: #eee; }
+.buehne { padding: 16px; display: flex; justify-content: center; }
+.buehne.handy .app { width: 390px; height: 800px; }
+.app { width: min(1440px, 100%); height: calc(100vh - 66px); min-height: 640px; container-type: inline-size; display: grid; grid-template-rows: 48px 1fr 24px;
+  background: var(--primary-background-color); color: var(--primary-text-color); border: 1px solid var(--divider-color); border-radius: 6px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,.25); position: relative; }
+
+/* Kopfleiste */
+.kopf { display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--app-header-background-color); color: var(--app-header-text-color); }
+.marke { font-weight: 700; letter-spacing: .02em; white-space: nowrap; } .marke span { font-weight: 400; opacity: .8; }
+.kopf select { background: rgba(255,255,255,.14); border: 0; border-radius: 4px; padding: 5px 8px; color: inherit; max-width: 220px; }
+.kopf select option { color: #212121; }
+.suche { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.14); border-radius: 4px; padding: 5px 8px; opacity: .95; }
+.suche input { flex: 1; background: none; border: 0; outline: 0; color: inherit; } .suche input::placeholder { color: inherit; opacity: .75; }
+.kbd { font-family: ui-monospace, Menlo, monospace; font-size: 11px; border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; opacity: .7; }
+.pillen { display: flex; gap: 6px; margin-left: auto; }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 10px; background: rgba(255,255,255,.14); white-space: nowrap; font-size: 12px; }
+.modus { display: inline-flex; border: 1px solid rgba(255,255,255,.5); border-radius: 4px; overflow: hidden; }
+.modus button { background: none; border: 0; padding: 4px 10px; cursor: pointer; } .modus button.an { background: var(--app-header-text-color); color: var(--app-header-background-color); font-weight: 600; }
+.nav-auf { display: none; background: none; border: 0; padding: 4px; cursor: pointer; }
+
+/* Hauptbereich */
+.mitte { display: grid; grid-template-columns: 216px 1fr auto; overflow: hidden; }
+nav { background: var(--card-background-color); border-right: 1px solid var(--divider-color); overflow-y: auto; padding: 8px 0; }
+nav h6 { margin: 12px 14px 4px; font-size: 11px; font-weight: 600; color: var(--secondary-text-color); text-transform: none; }
+nav a { display: flex; align-items: center; gap: 9px; padding: 6px 14px; color: var(--primary-text-color); text-decoration: none; cursor: pointer; border-left: 3px solid transparent; }
+nav a:hover { background: var(--secondary-background-color); }
+nav a.an { border-left-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 10%, transparent); font-weight: 600; }
+nav a .z { margin-left: auto; font-size: 11px; color: var(--secondary-text-color); } nav a .z.w { color: var(--warning-color); font-weight: 600; } nav a .z.f { color: var(--error-color); font-weight: 600; }
+svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+main { overflow: auto; padding: 14px 18px 24px; }
+.seitenkopf { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.pfad { font-size: 12px; color: var(--secondary-text-color); } h1 { font-size: 20px; font-weight: 600; margin: 2px 0 0; }
+.aktionen { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.k { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 4px; border: 1px solid var(--divider-color); background: var(--card-background-color); cursor: pointer; white-space: nowrap; }
+.k:hover { border-color: var(--secondary-text-color); } .k.p { background: var(--primary-color); border-color: var(--primary-color); color: #fff; font-weight: 600; }
+.k.r { color: var(--error-color); } .k:focus-visible, nav a:focus-visible, tr:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+
+/* Kennzahlen */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 4px; overflow: hidden; margin-bottom: 14px; }
+.kpi { background: var(--card-background-color); padding: 10px 12px; box-shadow: 1px 0 0 var(--divider-color), 0 1px 0 var(--divider-color); } .kpi span { display: block; font-size: 11px; color: var(--secondary-text-color); }
+.kpi b { font-size: 20px; font-weight: 600; } .kpi small { color: var(--secondary-text-color); margin-left: 4px; } .kpi .d { font-size: 11px; } .up { color: var(--error-color); } .dn { color: var(--success-color); }
+.balken { height: 4px; background: var(--secondary-background-color); border-radius: 2px; margin-top: 6px; overflow: hidden; } .balken i { display: block; height: 100%; background: var(--primary-color); }
+
+/* Tabellen */
+.karte { background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 4px; margin-bottom: 14px; }
+.karte > header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--divider-color); }
+.karte > header h2 { font-size: 13px; font-weight: 600; margin: 0; } .karte > header .leise { margin-right: auto; }
+.leise { color: var(--secondary-text-color); }
+.filter { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 4px; overflow: hidden; } .filter button { border: 0; background: none; padding: 3px 9px; cursor: pointer; }
+.filter button.an { background: var(--secondary-background-color); font-weight: 600; }
+.feldchen { height: 26px; padding: 0 8px; border: 1px solid var(--divider-color); border-radius: 4px; background: var(--card-background-color); }
+.tab-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 600; font-size: 12px; color: var(--secondary-text-color); padding: 6px 10px; border-bottom: 1px solid var(--divider-color); white-space: nowrap; position: sticky; top: 0; background: var(--card-background-color); cursor: pointer; }
+th.n, td.n { text-align: right; } th .s { opacity: .5; }
+td { padding: 6px 10px; border-bottom: 1px solid var(--divider-color); white-space: nowrap; }
+tbody tr { cursor: pointer; } tbody tr:hover td { background: var(--secondary-background-color); }
+tbody tr.gew td { background: color-mix(in srgb, var(--primary-color) 12%, transparent); }
+tbody tr.ab td { color: var(--secondary-text-color); }
+td.cb, th.cb { width: 28px; padding-right: 0; } input[type=checkbox] { accent-color: var(--primary-color); }
+.st { display: inline-flex; align-items: center; gap: 6px; } .st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--secondary-text-color); }
+.st.ok::before { background: var(--success-color); } .st.w::before { background: var(--warning-color); } .st.f::before { background: var(--error-color); } .st.i::before { background: var(--info-color); }
+.tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 3px; border: 1px solid var(--divider-color); color: var(--secondary-text-color); }
+.mehrfach { display: none; align-items: center; gap: 8px; padding: 6px 12px; background: color-mix(in srgb, var(--primary-color) 10%, var(--card-background-color)); border-bottom: 1px solid var(--divider-color); }
+.mehrfach.an { display: flex; }
+
+/* Zeitachse (Heizplan) */
+.plan { padding: 8px 12px 12px; } .pz { display: grid; grid-template-columns: 150px 1fr; align-items: center; height: 26px; }
+.pz .bahn { position: relative; height: 16px; background: repeating-linear-gradient(90deg, transparent 0 calc(100%/24 - 1px), var(--divider-color) calc(100%/24 - 1px) calc(100%/24)); border-radius: 2px; }
+.pz .bahn i { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; background: var(--primary-color); opacity: .85; }
+.pz .bahn i.v { background: var(--accent-color); } .pz .bahn i.f { background: var(--info-color); opacity: .5; } .pz .bahn b.jetzt { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--error-color); }
+.achse { display: grid; grid-template-columns: 150px repeat(12, 1fr); font-size: 11px; color: var(--secondary-text-color); margin-bottom: 4px; }
+.legende { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--secondary-text-color); padding: 0 12px 10px; } .legende i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+
+/* Diagramm */
+.fig { position: relative; height: 220px; margin: 8px 12px 4px; } .fig svg text { font-family: inherit; } .fig svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Eigenschaftsraster (Einstellungen, Detail) */
+.raster { display: grid; grid-template-columns: minmax(160px, 260px) 1fr; }
+.raster > div { padding: 7px 12px; border-bottom: 1px solid var(--divider-color); display: flex; align-items: center; gap: 8px; }
+.raster > div:nth-child(odd) { color: var(--secondary-text-color); }
+.raster input, .raster select { height: 28px; padding: 0 8px; border: 1px solid var(--divider-color); border-radius: 4px; background: var(--card-background-color); width: 120px; }
+.raster input.lang, .raster select.lang { width: 240px; } .raster .einh { color: var(--secondary-text-color); }
+.raster input.geaendert { border-color: var(--accent-color); box-shadow: 0 0 0 1px var(--accent-color); }
+.speichern { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--card-background-color); border-top: 1px solid var(--divider-color); }
+.schalter { width: 30px; height: 16px; border-radius: 8px; background: var(--secondary-background-color); position: relative; border: 0; cursor: pointer; flex: none; }
+.schalter::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .15s; }
+.schalter.an { background: var(--primary-color); } .schalter.an::after { left: 16px; }
+
+/* Detailbereich rechts */
+aside { width: 0; overflow: hidden; background: var(--card-background-color); border-left: 1px solid var(--divider-color); transition: width .15s; }
+aside.an { width: 340px; overflow-y: auto; }
+aside .ak { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--divider-color); }
+aside .ak h3 { margin: 0; font-size: 15px; } aside .ak .x { margin-left: auto; background: none; border: 0; cursor: pointer; font-size: 16px; color: var(--secondary-text-color); }
+aside .abschn { padding: 6px 12px 2px; font-size: 11px; font-weight: 600; color: var(--secondary-text-color); }
+aside .raster { grid-template-columns: 130px 1fr; } aside .knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 12px; }
+aside .knoepfe .k { justify-content: center; }
+.spark { padding: 4px 12px 10px; } .spark svg { width: 100%; height: 60px; }
+
+/* Statusleiste */
+.fuss { display: flex; align-items: center; gap: 16px; padding: 0 12px; font-size: 11px; color: var(--secondary-text-color); background: var(--card-background-color); border-top: 1px solid var(--divider-color); white-space: nowrap; overflow: hidden; }
+.fuss .st { font-size: 11px; } .fuss .rechts { margin-left: auto; }
+
+/* Hinweis Standard */
+.hinweis { position: absolute; inset: 0; background: rgba(0,0,0,.4); display: none; align-items: center; justify-content: center; z-index: 40; }
+.hinweis.an { display: flex; } .hinweis div { background: var(--card-background-color); padding: 18px 20px; border-radius: 6px; max-width: 360px; }
+
+
+/* Dashboard */
+.dfilter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 12px; } .dfilter-r { margin-left: auto; }
+.dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+.dw { margin: 0; display: flex; flex-direction: column; } .dw.g-S { grid-column: span 3; } .dw.g-M { grid-column: span 6; } .dw.g-L { grid-column: span 12; }
+.dw-kopf { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-bottom: 1px solid var(--divider-color); font-weight: 600; font-size: 12px; }
+.dw-zr { margin-left: auto; font-weight: 400; } .dw-wz { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; }
+.dw-x { background: none; border: 1px solid var(--divider-color); border-radius: 3px; cursor: pointer; padding: 0 6px; }
+.filter.klein button { padding: 0 7px; font-size: 11px; }
+.dash.bearb .dw { outline: 1px dashed var(--primary-color); outline-offset: 2px; }
+.dw-in { padding: 6px 4px 8px; flex: 1; } .dw-in table td { padding: 5px 8px; font-size: 12px; } .dw-in .fig { margin: 4px 4px 0; }
+.dw-kz { padding: 4px 8px; } .dw-kz b { font-size: 26px; font-weight: 600; } .dw-kz small { margin-left: 4px; color: var(--secondary-text-color); }
+.katalog .kat { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 18px; padding: 8px 12px 12px; }
+.kat h6 { margin: 6px 0 4px; font-size: 11px; color: var(--secondary-text-color); } .kat-z { display: flex; gap: 8px; align-items: center; padding: 3px 0; cursor: pointer; }
+.zwei { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.hb { padding: 8px 12px; } .hb-z { display: grid; grid-template-columns: minmax(0, 1.4fr) 2fr auto; gap: 10px; align-items: center; padding: 3px 0; font-size: 12px; }
+.hb-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hb-b { height: 8px; background: var(--secondary-background-color); border-radius: 2px; overflow: hidden; } .hb-b i { display: block; height: 100%; }
+.hb-v { text-align: right; white-space: nowrap; color: var(--secondary-text-color); }
+.legende { padding: 2px 12px 8px; }
+@container (max-width: 1100px) { .dw.g-S { grid-column: span 6; } .dw.g-M { grid-column: span 12; } .zwei { grid-template-columns: 1fr; } }
+@container (max-width: 760px) { .dw.g-S, .dw.g-M, .dw.g-L { grid-column: span 12; } .dfilter-r { display: none; } }
+
+/* 390 px: Navigation als Schublade, Detail als Vollbild, Tabellen scrollen mit fester erster Spalte */
+@container (max-width: 760px) {
+  .nav-auf { display: inline-flex; } .suche, .pillen .pill:not(.wichtig), .kopf select { display: none; }
+  .mitte { grid-template-columns: 1fr; position: relative; }
+  nav { position: absolute; inset: 0 auto 0 0; width: 250px; z-index: 20; transform: translateX(-100%); transition: transform .15s; box-shadow: 2px 0 10px rgba(0,0,0,.2); }
+  nav.auf { transform: none; }
+  main { grid-row: 1; grid-column: 1; }
+  aside { position: absolute; inset: 0; width: auto; z-index: 30; display: none; } aside.an { display: block; width: auto; }
+  main { padding: 10px 10px 20px; } h1 { font-size: 18px; } .aktionen { margin-left: 0; width: 100%; }
+  .raster { grid-template-columns: 1fr; } .raster > div:nth-child(odd) { border-bottom: 0; padding-bottom: 0; font-size: 12px; } .raster input.lang, .raster select.lang { width: 100%; }
+  td:nth-child(2), th:nth-child(2) { position: sticky; left: 0; background: var(--card-background-color); z-index: 1; }
+  .pz { grid-template-columns: 70px 1fr; } .achse { grid-template-columns: 70px repeat(6, 1fr); } .achse span:nth-child(odd):not(:first-child) { display: none; }
+  .fuss span:nth-child(n+3):not(.rechts) { display: none; }
+  .marke span { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="demo">
+  <b>Mockup Expertenmodus</b>
+  <label>Ansicht <select id="d-breite"><option value="desk">Desktop</option><option value="handy">390 px</option></select></label>
+  <label>Thema <select id="d-thema"><option value="hell">Hell</option><option value="dunkel">Dunkel</option></select></label>
+  <label>zeigen <select id="d-zeigen"></select></label>
+  <span>Beispieldaten · Tastenkürzel: <span class="kbd">/</span> Suche, <span class="kbd">g</span> dann <span class="kbd">ü</span>/<span class="kbd">h</span>/<span class="kbd">a</span> springen, <span class="kbd">Esc</span> Detail zu</span>
+</div>
+<div class="buehne" id="buehne">
+<div class="app" id="app">
+  <header class="kopf">
+    <button class="nav-auf" id="nav-auf" aria-label="Navigation"><svg class="i"><use href="#i-menu"/></svg></button>
+    <div class="marke">BSM <span>Baustrommanager</span></div>
+    <select aria-label="Baustelle"><option>ÖWG Dobl Zwaring</option><option>Reihenhäuser Kalsdorf</option><option>Wohnanlage Lieboch</option><option>Volksschule Wundschuh</option><option>Alle Baustellen</option></select>
+    <label class="suche"><svg class="i"><use href="#i-suche"/></svg><input id="suche" placeholder="Suchen: Container, Gerät, Einstellung …"><span class="kbd">/</span></label>
+    <div class="pillen">
+      <span class="pill wichtig"><span class="st ok"></span>Automatik ein</span>
+      <span class="pill">18,4 / 32 kW</span>
+      <span class="pill"><span class="st w"></span>1 Warnung</span>
+    </div>
+    <span class="pill" title="Expertenmodus ist für die ganze Integration eingeschaltet (Einstellungen › Ansicht)">Experte</span>
+  </header>
+
+  <div class="mitte">
+    <nav id="nav"></nav>
+    <main id="main"></main>
+    <aside id="detail"></aside>
+  </div>
+
+  <footer class="fuss">
+    <span class="st ok">Datenbank verbunden</span>
+    <span>Letzter Takt 23:41:05</span>
+    <span>Wetter 30 min alt</span>
+    <span>Notprogramm 8/8 bereit</span>
+    <span class="rechts">0.8.208 · Herbert (Admin)</span>
+  </footer>
+  <div class="hinweis" id="hinweis"><div><b>Expertenmodus ausschalten?</b><p class="leise">Gilt für <b>alle Benutzer</b> der Integration: Danach zeigt die Seite wieder die gewohnte Ansicht (Übersicht mit Containern, Wetter-Himmel, Karten). Daten und Funktionen bleiben dieselben; die Dashboards der Benutzer bleiben gespeichert. Nur Admins.</p><button class="k r" id="hinweis-zu2">Ausschalten</button> <button class="k p" id="hinweis-zu">Verstanden</button></div></div>
+</div>
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-suche" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></symbol>
+  <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10"/><rect x="13" y="3" width="8" height="6"/><rect x="13" y="11" width="8" height="10"/><rect x="3" y="15" width="8" height="6"/></symbol>
+  <symbol id="i-start" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7h18v12H3zM3 7l3-3h12l3 3M9 11h6"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-pumpe" viewBox="0 0 24 24"><path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/></symbol>
+  <symbol id="i-liste" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></symbol>
+  <symbol id="i-glocke" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 20h18M6 16v-5M11 16V7M16 16v-8M21 16v-3"/></symbol>
+  <symbol id="i-euro" viewBox="0 0 24 24"><path d="M17 6a7 7 0 1 0 0 12M4 10h9M4 14h9"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
+  <symbol id="i-stecker" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></symbol>
+  <symbol id="i-inventar" viewBox="0 0 24 24"><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h2M8 17h2"/></symbol>
+  <symbol id="i-schild" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></symbol>
+  <symbol id="i-blitz" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-firma" viewBox="0 0 24 24"><path d="M4 21V5l8-2v18M12 9h8v12M7 9h2M7 13h2M15 13h2M15 17h2"/></symbol>
+  <symbol id="i-wolke" viewBox="0 0 24 24"><path d="M7 18a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 9 4.5 4.5 0 0 1 17 18z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="m3 6 9 7 9-7"/></symbol>
+  <symbol id="i-zahnrad" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
+  <symbol id="i-flamme" viewBox="0 0 24 24"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></symbol>
+  <symbol id="i-melden" viewBox="0 0 24 24"><path d="M4 4h16v12H8l-4 4z"/></symbol>
+</svg>
+
+<script>
+{
+/* ---------- Beispieldaten (Mockup) ---------- */
+const C = [
+  { nr: 'C-001', rolle: 'Polier', st: ['ok', 'heizt'], ist: 21.4, soll: 21.0, modus: 'Arbeitszeit', kw: 3.2, heute: 18.4, naechste: 'aus 16:30', hk: 'Ölradiator ×2', sig: -58, fuehler: 'T-001', tuer: 'K-001 zu', firma: 'Eigene Firma' },
+  { nr: 'C-002', rolle: 'Mannschaft', st: ['ok', 'Pause (Takt)'], ist: 20.8, soll: 21.0, modus: 'Arbeitszeit', kw: 0, heute: 11.2, naechste: 'ein 23:48', hk: 'Konvektor', sig: -63, fuehler: 'T-002', tuer: 'K-002 zu', firma: 'Eigene Firma' },
+  { nr: 'C-003', rolle: 'Magazin', st: ['i', 'Frostschutz'], ist: 6.1, soll: 5.0, modus: 'Frostschutz', kw: 0, heute: 0.8, naechste: '–', hk: 'Konvektor', sig: -71, fuehler: 'T-003', tuer: '–', firma: 'Eigene Firma' },
+  { nr: 'C-004', rolle: 'Sanitär', st: ['w', 'Tür offen'], ist: 17.9, soll: 21.0, modus: 'Arbeitszeit', kw: 0, heute: 9.6, naechste: 'nach Tür zu', hk: 'Konvektor', sig: -66, fuehler: 'T-004', tuer: 'K-004 offen 6 min', firma: 'Elektro Huber' },
+  { nr: 'C-006', rolle: 'Lager', st: ['', 'aus'], ist: 9.4, soll: null, modus: 'Aus', kw: 0, heute: 0, naechste: '–', hk: 'Konvektor', sig: -60, fuehler: 'T-005', tuer: '–', firma: 'Eigene Firma' },
+  { nr: 'C-008', rolle: 'Besprechung', st: ['ok', 'heizt'], ist: 19.2, soll: 21.0, modus: 'Termin 07:00–09:00', kw: 2.0, heute: 6.3, naechste: 'aus 09:00', hk: 'Konvektor', sig: -69, fuehler: 'T-007', tuer: 'K-006 zu', firma: 'Strabag (STRA)' },
+  { nr: 'C-007', rolle: 'Mannschaft 2', st: ['', 'abgezogen 30.11.'], ist: null, soll: null, modus: '–', kw: null, heute: null, naechste: '–', hk: 'Konvektor', sig: null, fuehler: 'T-006', tuer: '–', firma: 'Eigene Firma', ab: true },
+];
+const GERAETE = [
+  ['P-001', 'Plug', 'C-001', 'ok', 'an · 2,0 kW', -58, '–', '1.6.2', 'bereit'], ['P-002', 'Plug', 'C-001', 'ok', 'an · 1,2 kW', -61, '–', '1.6.2', 'bereit'],
+  ['P-004', 'Plug', 'C-002', 'ok', 'aus', -63, '–', '1.6.2', 'bereit'], ['P-005', 'Plug', 'C-003', 'ok', 'aus', -71, '–', '1.6.2', 'bereit'],
+  ['P-007', 'Plug', 'C-004', 'w', 'aus (Tür)', -66, '–', '1.6.2', 'bereit'], ['P-008', 'Plug', 'C-008', 'ok', 'an · 2,0 kW', -69, '–', '1.6.1', 'Update'],
+  ['T-001', 'Fühler', 'C-001', 'ok', '21,4 °C · 48 %', -52, '92 %', '–', 'gekoppelt'], ['T-004', 'Fühler', 'C-004', 'ok', '17,9 °C · 55 %', -77, '18 %', '–', 'gekoppelt'],
+  ['K-004', 'Kontakt', 'C-004', 'w', 'offen', -70, '64 %', '–', 'gekoppelt'], ['U-002', 'Pumpe', 'Schacht Nord', 'ok', 'aus · 3,8 h heute', -55, '–', '1.6.2', '–'],
+];
+const EREIGNISSE = [
+  ['23:41', 'Schalten', 'C-001', 'P-002 ein · Soll 21,0 °C, ist 20,6 °C'], ['23:35', 'Warnung', 'C-004', 'Tür offen – Heizen pausiert 10 min'], ['23:20', 'Schalten', 'C-002', 'P-004 aus · Takt 6 von 10 min'],
+  ['23:00', 'Wetter', '–', 'Vorhersage aktualisiert · morgen −3 bis 4 °C'], ['22:48', 'Einstellung', '–', 'Solltemperatur Mannschaft 21,0 °C (Herbert)'], ['22:15', 'Notprogramm', 'C-008', 'P-008 Programm geladen (7 Tage)'],
+  ['21:02', 'Pumpe', 'Schacht Nord', 'U-002 Lauf 14 min · normal'], ['19:30', 'Nachricht', '–', 'Tagesbericht an 2 Empfänger'],
+];
+const NAV = [
+  ['Start', [['dashboard', 'Dashboard', 'i-dash', '']]],
+  ['Betrieb', [['uebersicht', 'Leitstand', 'i-start', '6'], ['container', 'Container', 'i-box', ''], ['plan', 'Heizplan', 'i-plan', ''], ['pumpen', 'Pumpen', 'i-pumpe', '1'], ['ereignisse', 'Ereignisse', 'i-liste', ''], ['meldungen', 'Warnungen & Tickets', 'i-glocke', '1', 'w']]],
+  ['Analyse', [['auswertung', 'Auswertung', 'i-chart', ''], ['abrechnung', 'Abrechnung & Export', 'i-euro', ''], ['hochrechnung', 'Hochrechnung & Baseline', 'i-trend', '']]],
+  ['Anlagen', [['geraete', 'Geräte', 'i-stecker', '10'], ['inventar', 'Inventar & Einsätze', 'i-inventar', ''], ['notprogramm', 'Notprogramm', 'i-schild', '1', 'w']]],
+  ['Einstellungen', [['heizung', 'Heizung & Regelung', 'i-flamme', ''], ['strom', 'Strom & Staffelung', 'i-blitz', ''], ['firmen', 'Firmen', 'i-firma', ''], ['wetter', 'Wetter & Kalender', 'i-wolke', ''], ['benachrichtigung', 'Benachrichtigung & Bericht', 'i-mail', ''], ['baustelle', 'Baustelle', 'i-zahnrad', ''], ['system', 'Ansicht, Entwicklung, Über', 'i-info', '']]],
+];
+const de = (x, n = 1) => x === null || x === undefined ? '–' : Number(x).toLocaleString('de-AT', { minimumFractionDigits: n, maximumFractionDigits: n });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = id => document.getElementById(id);
+let ansicht = 'dashboard', auswahl = new Set(), sortK = null;
+
+/* ---------- Bausteine ---------- */
+const karte = (titel, sub, kopfRechts, inhalt) => `<section class="karte"><header><h2>${titel}</h2><span class="leise">${sub || ''}</span>${kopfRechts || ''}</header>${inhalt}</section>`;
+const tabelle = (spalten, zeilen, o = {}) => `<div class="tab-wrap"><table><thead><tr>${o.cb ? '<th class="cb"><input type="checkbox" aria-label="alle"></th>' : ''}${spalten.map(([t, n]) => `<th class="${n ? 'n' : ''}">${t} <span class="s">↕</span></th>`).join('')}</tr></thead><tbody>${zeilen.join('')}</tbody></table></div>`;
+const raster = felder => `<div class="raster">${felder.map(([l, w]) => `<div>${l}</div><div>${w}</div>`).join('')}</div>`;
+const ein = (w, e = '', lang = false) => `<input value="${esc(w)}" class="${lang ? 'lang' : ''}">${e ? `<span class="einh">${e}</span>` : ''}`;
+const wahl = (opt, an, lang = false) => `<select class="${lang ? 'lang' : ''}">${opt.map(o => `<option ${o === an ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+const sch = an => `<button class="schalter ${an ? 'an' : ''}" aria-pressed="${an}"></button>`;
+const kopf = (pfad, titel, aktionen = '') => `<div class="seitenkopf"><div><div class="pfad">ÖWG Dobl Zwaring › ${pfad}</div><h1>${titel}</h1></div><div class="aktionen">${aktionen}</div></div>`;
+const k = (t, art = '') => `<button class="k ${art}">${t}</button>`;
+const filter = (L, an) => `<div class="filter">${L.map(x => `<button class="${x === an ? 'an' : ''}">${x}</button>`).join('')}</div>`;
+const speichern = n => `<div class="speichern"><span class="leise">${n} Änderung${n === 1 ? '' : 'en'} nicht gespeichert</span><span style="margin-left:auto"></span>${k('Verwerfen')}${k('Speichern', 'p')}</div>`;
+
+const containerZeile = (c, mit = {}) => `<tr data-nr="${c.nr}" tabindex="0" class="${c.ab ? 'ab' : ''} ${auswahl.has(c.nr) ? 'gew' : ''}"><td class="cb"><input type="checkbox" data-cb="${c.nr}" ${auswahl.has(c.nr) ? 'checked' : ''} ${c.ab ? 'disabled' : ''}></td>
+  <td><b class="mono">${c.nr}</b> ${c.rolle}</td><td><span class="st ${c.st[0]}">${c.st[1]}</span></td><td class="n">${de(c.ist)} °C</td><td class="n">${c.soll === null ? '–' : de(c.soll) + ' °C'}</td>
+  <td>${c.modus}</td><td class="n">${c.kw === null ? '–' : de(c.kw)}</td><td class="n">${de(c.heute)}</td><td>${c.naechste}</td>${mit.firma ? `<td>${c.firma}</td>` : ''}<td class="n">${c.sig === null ? '–' : c.sig + ' dBm'}</td></tr>`;
+const containerSpalten = (mit = {}) => [['Container'], ['Zustand'], ['Ist', 1], ['Soll', 1], ['Modus'], ['kW jetzt', 1], ['kWh heute', 1], ['Nächste Schaltung'], ...(mit.firma ? [['Firma']] : []), ['Signal', 1]];
+const mehrfach = () => `<div class="mehrfach ${auswahl.size ? 'an' : ''}" id="mehrfach"><b>${auswahl.size} gewählt</b>${k('1 h heizen')}${k('Modus …')}${k('Soll …')}${k('Automatik aus')}<span style="margin-left:auto"></span>${k('Auswahl aufheben')}</div>`;
+
+/* ---------- Ansichten ---------- */
+const V = {
+  uebersicht: () => kopf('Betrieb', 'Leitstand', k('Alle jetzt heizen') + k('Automatik aus', 'r')) +
+    `<div class="kpis"><div class="kpi"><span>Leistung jetzt / Anschluss</span><b class="num">18,4</b><small>/ 32 kW</small><div class="balken"><i style="width:57%"></i></div></div>
+      <div class="kpi"><span>Verbrauch heute</span><b>46,3</b><small>kWh</small> <span class="d up">▲ 8 % zu gestern</span></div>
+      <div class="kpi"><span>Kosten Dezember</span><b>118,40</b><small>€</small> <span class="d leise">Prognose 612 €</span></div>
+      <div class="kpi"><span>Container</span><b>2</b><small>heizen · 6 aktiv</small> <span class="d leise">1 Frostschutz · 1 aus</span></div>
+      <div class="kpi"><span>Außen</span><b>2,4</b><small>°C</small> <span class="d leise">morgen −3 bis 4 °C</span></div>
+      <div class="kpi"><span>Gespart durch Automatik</span><b>67</b><small>%</small> <span class="d leise">1 297 € seit Beginn</span></div></div>` +
+    karte('Container', '6 aktiv · 1 abgezogen', filter(['Alle', 'Heizen', 'Warnung', 'Aus'], 'Alle') + `<input class="feldchen" placeholder="Filter …">`, mehrfach() + tabelle(containerSpalten(), C.map(c => containerZeile(c)), { cb: true })) +
+    karte('Letzte Ereignisse', 'heute', `<button class="k" data-geh="ereignisse">Alle ›</button>`, tabelle([['Zeit'], ['Art'], ['Ort'], ['Meldung']], EREIGNISSE.slice(0, 5).map(e => `<tr><td class="mono">${e[0]}</td><td>${e[1]}</td><td>${e[2]}</td><td>${e[3]}</td></tr>`))),
+  container: () => kopf('Betrieb', 'Container', k('+ Container anmelden', 'p') + k('Spalten …')) +
+    karte('Alle Container', 'Auswahl: Mehrfachaktionen · Zeile: Detail rechts', filter(['Aktiv', 'Abgezogen', 'Alle'], 'Alle'), mehrfach() + tabelle(containerSpalten({ firma: true }), C.map(c => containerZeile(c, { firma: true })), { cb: true })),
+  plan: () => { const z = (n, b) => `<div class="pz"><span><b class="mono">${n}</b></span><div class="bahn">${b.map(([v, bis, a]) => `<i class="${a || ''}" style="left:${v / 24 * 100}%;width:${(bis - v) / 24 * 100}%"></i>`).join('')}<b class="jetzt" style="left:${23.7 / 24 * 100}%"></b></div></div>`;
+    return kopf('Betrieb', 'Heizplan', filter(['Heute', 'Morgen', 'Woche'], 'Morgen') + k('Arbeitszeit …') + k('Ausnahme …')) +
+      karte('Morgen, Montag 07.12.', 'Vorheizen nach Lernstand · Wettervorhersage −3 °C', '', `<div class="plan"><div class="achse"><span></span>${[0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22].map(h => `<span>${String(h).padStart(2, '0')}</span>`).join('')}</div>
+        ${z('C-001', [[4.9, 7, 'v'], [7, 16.5]])}${z('C-002', [[5.2, 7, 'v'], [7, 16.5]])}${z('C-003', [[0, 24, 'f']])}${z('C-004', [[5.4, 7, 'v'], [7, 16.5]])}${z('C-006', [])}${z('C-008', [[6.1, 7, 'v'], [7, 9]])}</div>
+        <div class="legende"><span><i style="background:var(--accent-color)"></i>Vorheizen (gelernt)</span><span><i style="background:var(--primary-color)"></i>Arbeitszeit</span><span><i style="background:var(--info-color);opacity:.5"></i>Frostschutz</span><span><i style="background:var(--error-color)"></i>jetzt</span></div>`) +
+      karte('Arbeitszeit', 'gilt für alle Container mit Modus Arbeitszeit', k('Bearbeiten'), tabelle([['Tag'], ['von'], ['bis'], ['Soll erreicht vorher'], ['frühestens']], ['Mo–Do 07:00 16:30', 'Fr 07:00 12:00', 'Sa–So frei –'].map(r => { const [t, v, b] = r.split(' '); return `<tr><td>${t}</td><td class="mono">${v}</td><td class="mono">${b || ''}</td><td>15 min</td><td>4 h vorher</td></tr>`; })));
+  },
+  pumpen: () => kopf('Betrieb', 'Pumpen', k('Grenzen …')) + karte('Pumpenschächte', '1 Schacht', '', tabelle([['Pumpe'], ['Schacht'], ['Zustand'], ['Läufe heute', 1], ['Laufzeit heute', 1], ['längster Lauf', 1], ['Prüfung']], [`<tr><td><b class="mono">U-002</b></td><td>Schacht Nord</td><td><span class="st ok">aus</span></td><td class="n">16</td><td class="n">3,8 h</td><td class="n">22 min</td><td>Trockenlauf ✓ · Dauerlauf ✓ · erreichbar ✓</td></tr>`])),
+  ereignisse: () => kopf('Betrieb', 'Ereignisse', k('CSV')) + karte('Protokoll', '8 Einträge heute', filter(['Alle', 'Schalten', 'Warnung', 'Einstellung', 'Notprogramm'], 'Alle') + `<input class="feldchen" placeholder="Filter …"><select class="feldchen"><option>Heute</option><option>7 Tage</option><option>30 Tage</option></select>`,
+    tabelle([['Zeit'], ['Art'], ['Ort'], ['Meldung']], EREIGNISSE.map(e => `<tr><td class="mono">${e[0]}</td><td><span class="st ${e[1] === 'Warnung' ? 'w' : e[1] === 'Schalten' ? 'ok' : 'i'}">${e[1]}</span></td><td>${e[2]}</td><td>${e[3]}</td></tr>`))),
+  meldungen: () => kopf('Betrieb', 'Warnungen & Tickets', k('+ Melden', 'p')) +
+    karte('Offene Warnungen', '1', '', tabelle([['seit'], ['Ort'], ['Warnung'], ['Aktion']], [`<tr><td class="mono">23:35</td><td>C-004</td><td><span class="st w">Tür offen – Heizen pausiert</span></td><td>${k('Stumm bis morgen')}</td></tr>`])) +
+    karte('Tickets', 'Melden-Knopf', filter(['Offen', 'Alle'], 'Offen'), tabelle([['Nr'], ['Art'], ['Titel'], ['Status'], ['Version']], [`<tr><td class="mono">WU-0031</td><td>Wunsch</td><td>Expertenmodus für die Firma</td><td><span class="st i">angenommen</span></td><td>–</td></tr>`, `<tr><td class="mono">FE-0041</td><td>Fehler</td><td>Abgezogener Container fehlt in der Abrechnung</td><td><span class="st w">in Arbeit</span></td><td>–</td></tr>`])),
+  auswertung: () => kopf('Analyse', 'Auswertung', filter(['Tag', 'Woche', 'Monat', 'Jahr', 'Heizperiode', 'seit Beginn'], 'Monat') + `<select class="feldchen"><option>Vergleich: Vorperiode</option><option>Vorjahr</option><option>ohne Automatik</option></select>` + k('CSV')) +
+    `<div class="kpis"><div class="kpi"><span>Kosten November</span><b>648,70</b><small>€</small> <span class="d up">▲ 14 %</span></div><div class="kpi"><span>Verbrauch</span><b>3 112</b><small>kWh</small> <span class="d up">▲ 18 %</span></div><div class="kpi"><span>Heizzeit</span><b>1 083</b><small>h</small></div><div class="kpi"><span>Gespart</span><b>67</b><small>%</small> <span class="d leise">gegen Dauerbetrieb</span></div><div class="kpi"><span>je Grad kälter</span><b>+7,2</b><small>kWh/Tag</small></div></div>` +
+    karte('Verbrauch je Tag', 'kWh, gestapelt nach Container · Linie: außen °C', '', `<div class="fig" id="fig"></div>`) +
+    karte('Je Container', 'November 2026 · abgezogene Container bis zum Abziehen', '', tabelle([['Container'], ['Rolle'], ['kWh', 1], ['€', 1], ['Heizzeit h', 1], ['kWh/h', 1], ['kWh/m²', 1], ['Anteil', 1]],
+      [['C-001', 'Polier', 1098, 223.17, 522, 2.11, 39.2, 35], ['C-002', 'Mannschaft', 575, 116.76, 338, 1.70, 42.6, 18], ['C-004', 'Sanitär', 512, 104.01, 290, 1.77, 37.9, 16], ['C-003', 'Magazin', 434, 88.13, 224, 1.94, 32.1, 14], ['C-007', 'Mannschaft 2 · abgezogen 30.11.', 257, 52.20, 140, 1.84, 19.0, 8], ['C-008', 'Besprechung', 236, 47.94, 110, 2.15, 17.5, 8]]
+        .map(r => `<tr class="${r[1].includes('abgezogen') ? 'ab' : ''}"><td><b class="mono">${r[0]}</b></td><td>${r[1]}</td><td class="n">${de(r[2], 0)}</td><td class="n">${de(r[3], 2)}</td><td class="n">${de(r[4], 0)}</td><td class="n">${de(r[5], 2)}</td><td class="n">${de(r[6], 1)}</td><td class="n">${r[7]} %</td></tr>`))) +
+    karte('Ölradiator oder Konvektor', 'nur Modus Thermostat mit Fühler · je Gradstunde und m²', '', raster([['Ölradiator', '0,00200 kWh/(K·h·m²) · 1 Container (C-001)'], ['Konvektor', '0,00195 kWh/(K·h·m²) · 2 Container'], ['Ergebnis', '<span class="st w">Ölradiator braucht 3 % mehr – nur ein Container auf der Ölseite, wenig belastbar</span>']])),
+  abrechnung: () => kopf('Analyse', 'Abrechnung & Export', filter(['Monat', 'Quartal', 'seit Beginn'], 'Monat') + k('CSV Abrechnung') + k('CSV Monate') + k('Bericht senden …')) +
+    karte('Nach Firma', 'November 2026 · 0,2034 €/kWh (Preis je Tag)', '', tabelle([['Firma'], ['Container'], ['kWh', 1], ['€', 1], ['Anteil', 1]],
+      [['Eigene Firma', 'C-001, C-002, C-003, C-007 (bis 30.11.)', 2364, 480.26, 76], ['Elektro Huber', 'C-004', 512, 104.01, 16], ['Strabag (STRA)', 'C-008', 236, 47.94, 8]].map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="n">${de(r[2], 0)}</td><td class="n">${de(r[3], 2)}</td><td class="n">${r[4]} %</td></tr>`).concat(`<tr><td><b>Summe</b></td><td></td><td class="n"><b>3 112</b></td><td class="n"><b>632,21</b></td><td class="n">100 %</td></tr>`))),
+  hochrechnung: () => kopf('Analyse', 'Hochrechnung & Baseline', k('Baseline-Lauf einplanen …')) +
+    karte('Heizperiode 2026/27', 'Okt–Apr · Signatur je Bauart', '', raster([['bisher', '3 980 kWh · 809 €'], ['Rest (Prognose)', '9 400 kWh · 1 910 € <span class="leise">(milder Winter 8 100 · kalter 10 900)</span>'], ['Heizgrenze', 'ab 15,5 °C außen'], ['Signatur mit Automatik', '<span class="st ok">gut</span> · CV 14 % · 31 Tage'], ['Signatur ohne Automatik', '<span class="st w">lernt</span> · 3/5 Tage']])) +
+    karte('Baseline-Läufe', 'Rahmen 60 €/Monat · Ankündigung am Vortag 12:00', '', tabelle([['Lauf'], ['Container'], ['Tage'], ['Status'], ['kWh', 1], ['€', 1]], [['12.–13.12.', 'C-002', 'Sa–So', ['i', 'geplant'], '≈ 68', '≈ 13,80'], ['28.–29.11.', 'C-001', 'Sa–So', ['ok', 'fertig'], '91,2', '18,55'], ['21.–22.11.', 'C-003', 'Sa–So', ['ok', 'fertig'], '64,0', '13,02']].map(r => `<tr><td class="mono">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td><span class="st ${r[3][0]}">${r[3][1]}</span></td><td class="n">${r[4]}</td><td class="n">${r[5]}</td></tr>`))),
+  geraete: () => kopf('Anlagen', 'Geräte', k('+ Gerät zuordnen', 'p') + k('Namen prüfen')) +
+    karte('Alle Geräte', '10', filter(['Alle', 'Plugs', 'Fühler', 'Kontakte', 'Pumpen', 'Probleme'], 'Alle') + `<input class="feldchen" placeholder="Filter …">`,
+      tabelle([['Nr'], ['Typ'], ['Ort'], ['Zustand'], ['Signal', 1], ['Batterie', 1], ['Firmware'], ['Notprogramm']], GERAETE.map(g => `<tr><td><b class="mono">${g[0]}</b></td><td>${g[1]}</td><td>${g[2]}</td><td><span class="st ${g[3]}">${g[4]}</span></td><td class="n">${g[5]} dBm</td><td class="n ${g[6] === '18 %' ? 'up' : ''}">${g[6]}</td><td class="mono">${g[7]}</td><td>${g[8]}</td></tr>`))),
+  inventar: () => kopf('Anlagen', 'Inventar & Einsätze', k('+ Container anlegen', 'p') + k('Umziehen …') + k('Abziehen …')) +
+    karte('Container', 'firmenweit · Nummer bleibt für immer', filter(['Diese Baustelle', 'Alle', 'Lager', 'Abgezogen'], 'Alle'),
+      tabelle([['Nr'], ['Rolle (Einsatz)'], ['Baustelle'], ['seit / bis'], ['Geräte', 1], ['kWh gesamt', 1]], [['C-001', 'Polier', 'ÖWG Dobl Zwaring', 'seit 01.10.2026', 4, 2938], ['C-002', 'Mannschaft', 'ÖWG Dobl Zwaring', 'seit 01.10.2026', 3, 1487], ['C-007', 'Mannschaft', 'ÖWG Dobl Zwaring', 'bis 30.11.2026 07:15', 3, 257], ['C-005', 'Polier', 'Reihenhäuser Kalsdorf', 'seit 14.09.2026', 2, 690], ['C-009', '–', 'Lager', 'seit 20.06.2026', 1, 520]]
+        .map(r => `<tr class="${r[3].startsWith('bis') ? 'ab' : ''}"><td><b class="mono">${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td class="n">${r[4]}</td><td class="n">${de(r[5], 0)}</td></tr>`))),
+  notprogramm: () => kopf('Anlagen', 'Notprogramm', k('Alle jetzt prüfen') + k('Ausfall-Probe …')) +
+    karte('Plugs', 'übernimmt nach 15 min ohne Lebenszeichen · Programm 7 Tage', '', tabelle([['Plug'], ['Container'], ['Skript'], ['Programm bis'], ['Kopplungen'], ['Zustand']], [['P-001', 'C-001', 'v2', 'So 13.12.', 'T-001, K-001', ['ok', 'bereit']], ['P-004', 'C-002', 'v2', 'So 13.12.', 'T-002, K-002', ['ok', 'bereit']], ['P-008', 'C-008', 'v2', 'Sa 12.12.', 'T-007, K-006', ['w', 'Firmware-Update offen']]].map(r => `<tr><td><b class="mono">${r[0]}</b></td><td>${r[1]}</td><td class="mono">${r[2]}</td><td>${r[3]}</td><td class="mono">${r[4]}</td><td><span class="st ${r[5][0]}">${r[5][1]}</span></td></tr>`))),
+  heizung: () => kopf('Einstellungen', 'Heizung & Regelung') +
+    karte('Allgemein', 'gilt für alle Container, je Container überschreibbar', '', raster([['Automatik', sch(true) + '<span class="leise">schaltet die Heizkörper</span>'], ['Solltemperatur', ein('21,0', '°C')], ['Absenken außerhalb der Arbeitszeit', ein('—', '°C') + '<span class="leise">aus</span>'], ['Frostschutz unter', ein('5,0', '°C')], ['Heizgrenze (außen)', ein('16,0', '°C')], ['Kälte-Frühstart', sch(true) + '<span class="leise">nur ohne gelernten Start</span>'], ['Feiertage / Urlaub', wahl(['nicht heizen', 'Frostschutz'], 'Frostschutz', true)]])) +
+    karte('Regelung', 'TPI · gelernte Werte stehen im Container', '', raster([['Zyklus', ein('10', 'min')], ['Mindestlaufzeit', ein('3', 'min')], ['Tür offen: Pause', ein('10', 'min')], ['Fühler veraltet nach', ein('30', 'min')], ['Handbetrieb gilt', ein('30', 'min')]])) +
+    speichern(1),
+  strom: () => kopf('Einstellungen', 'Strom & Staffelung') + karte('Anschlüsse', '2', k('+ Anschluss'), tabelle([['Anschluss'], ['Grenze', 1], ['Container'], ['höchstens gleichzeitig', 1], ['Vorrang']], [`<tr><td>Baustromverteiler 1</td><td class="n">22 kW</td><td>C-001, C-002, C-003</td><td class="n">6</td><td>Polier zuerst</td></tr>`, `<tr><td>Baustromverteiler 2</td><td class="n">10 kW</td><td>C-004, C-008</td><td class="n">3</td><td>–</td></tr>`])) +
+    karte('Preis', 'je kWh · ab Datum', '', raster([['Strompreis', ein('0,2034', '€/kWh') + '<span class="leise">seit 01.10.2026</span>'], ['Preis simulieren', ein('', '€/kWh') + '<span class="leise">nur Anzeige</span>']])),
+  firmen: () => kopf('Einstellungen', 'Firmen') + karte('Firmen dieser Baustelle', 'für die Abrechnung', k('+ Firma'), tabelle([['Firma'], ['Kürzel'], ['Container'], ['Empfänger Bericht']], [`<tr><td>Eigene Firma</td><td class="mono">–</td><td>C-001, C-002, C-003</td><td>Bauleitung</td></tr>`, `<tr><td>Elektro Huber</td><td class="mono">HUB</td><td>C-004</td><td>–</td></tr>`, `<tr><td>Strabag</td><td class="mono">STRA</td><td>C-008</td><td>Polier Strabag</td></tr>`])),
+  wetter: () => kopf('Einstellungen', 'Wetter & Kalender') + karte('Quellen', '', '', raster([['Wetter', wahl(['weather.forecast_home', 'weather.baustelle'], 'weather.forecast_home', true)], ['Außentemperatur', wahl(['aus der Vorhersage', 'sensor.aussen_temperatur'], 'aus der Vorhersage', true)], ['Regenmenge', wahl(['aus der Vorhersage'], 'aus der Vorhersage', true)], ['Urlaub', wahl(['calendar.urlaub', 'keiner'], 'calendar.urlaub', true)], ['Feiertage', wahl(['calendar.feiertage_at'], 'calendar.feiertage_at', true)], ['Termine (Bedarf)', wahl(['calendar.besprechungen', 'keiner'], 'calendar.besprechungen', true)]])),
+  benachrichtigung: () => kopf('Einstellungen', 'Benachrichtigung & Bericht') + karte('Meldungen', 'aufs Handy', '', tabelle([['Ereignis'], ['Empfänger'], ['stumm nachts']], [['Gerät nicht erreichbar', 'Herbert, Polier'], ['Tür lange offen', 'Polier'], ['Pumpe Trockenlauf', 'Herbert'], ['Notbetrieb', 'Herbert']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${sch(true)}</td></tr>`))) +
+    karte('Bericht', 'per Mail mit CSV', '', raster([['Rhythmus', wahl(['Woche', 'Monat', 'beides'], 'beides')], ['Empfänger', ein('bauleitung@…', '', true)], ['Inhalt', 'Kosten, Verbrauch, Warnungen, Abrechnung als CSV']])),
+  baustelle: () => kopf('Einstellungen', 'Baustelle') + karte('Stammdaten', '', '', raster([['Name', ein('ÖWG Dobl Zwaring', '', true)], ['Beginn', ein('08.09.2026')], ['Ende (geplant)', ein('30.06.2027')], ['Heizperiode', ein('Okt–Apr')], ['Status', wahl(['läuft', 'abgeschlossen'], 'läuft')], ['Funktionen', 'Heizung ' + sch(true) + ' Pumpen ' + sch(true)]])),
+  system: () => kopf('Einstellungen', 'Ansicht, Entwicklung, Über') + karte('Darstellung der Integration', 'gilt für alle Benutzer · nur Admins', '', raster([['Expertenmodus', `<button class="schalter an" id="exp-schalter" aria-pressed="true"></button><span class="leise">nüchterne Ansicht mit Navigation, Tabellen und Dashboard für die Firma – aus: gewohnte Seite</span>`], ['seit', '06.12.2026 · eingeschaltet von Herbert']])) + karte('Ansicht', 'je Benutzer', '', raster([['Startseite', wahl(['Dashboard', 'Leitstand', 'Container', 'Auswertung'], 'Dashboard')], ['Erklärungen anzeigen', sch(false)], ['Melden-Knopf', sch(true)], ['Dichte', wahl(['kompakt', 'normal'], 'kompakt')]])) +
+    karte('Über', '', '', raster([['Version', '0.8.208 · Commit 7089bf0'], ['Datenbank', 'SQLite · 148 MB · Sicherung 03:00'], ['Neuigkeiten', '<a href="#">Changelog ›</a>']])),
+};
+
+/* ---------- Dashboard: Kacheln aus dem Katalog, filterbar, Größe und Reihenfolge wählbar ---------- */
+const KATALOG = [
+  ['Kennzahlen', [
+    ['k-leistung', 'Leistung jetzt / Anschluss', 'S'], ['k-verbrauch', 'Verbrauch im Zeitraum', 'S'], ['k-kosten', 'Kosten im Zeitraum', 'S'], ['k-gespart', 'Gespart durch Automatik', 'S'],
+    ['k-heizzeit', 'Heizzeit', 'S'], ['k-heizen', 'Container heizen jetzt', 'S'], ['k-warn', 'Offene Warnungen', 'S'], ['k-aussen', 'Außentemperatur', 'S'],
+    ['k-prognose', 'Prognose Monat', 'S'], ['k-erreichbar', 'Geräte erreichbar', 'S'], ['k-pumpe', 'Pumpenlaufzeit', 'S'], ['k-innen', 'Ø Innentemperatur', 'S']]],
+  ['Diagramme', [
+    ['d-leistung', 'Leistung heute gegen Anschluss', 'M'], ['d-tage', 'Verbrauch je Tag mit Außentemperatur', 'L'], ['d-kumuliert', 'Kosten kumuliert gegen Vormonat', 'M'],
+    ['d-temp', 'Temperaturen innen und außen', 'M'], ['d-anteil', 'Anteil je Container', 'M'], ['d-signatur', 'Verbrauch gegen Außentemperatur', 'M'],
+    ['d-waerme', 'Leistung nach Wochentag und Stunde', 'M'], ['d-ersparnis', 'Mit und ohne Automatik je Woche', 'M'], ['d-pumpe', 'Pumpenläufe je Tag', 'M']]],
+  ['Listen', [['l-top', 'Größte Verbraucher', 'M'], ['l-ereignisse', 'Letzte Ereignisse', 'M'], ['l-warn', 'Offene Warnungen', 'M'], ['l-naechste', 'Nächste Schaltungen', 'M']]],
+];
+const KAT = Object.fromEntries(KATALOG.flatMap(([, L]) => L.map(([id, t, g]) => [id, { t, g }])));
+let DASH = ['k-leistung', 'k-verbrauch', 'k-kosten', 'k-gespart', 'd-leistung', 'd-kumuliert', 'd-tage', 'd-temp', 'd-anteil', 'l-naechste', 'd-waerme', 'l-warn'].map(id => ({ id, g: KAT[id].g }));
+const DF = { zr: '30 Tage', container: 'alle', katalog: false, bearbeiten: false };
+const ZR = { 'Heute': [1, 'heute'], '7 Tage': [.25, '7 Tage'], '30 Tage': [1, '30 Tage'], 'Monat': [.2, 'Dezember'], 'Heizperiode': [2.9, 'seit 01.10.'] };
+const kz = (wert, einh, sub, spark, klasse = '') => `<div class="dw-kz"><b class="num">${wert}</b><small>${einh}</small><div class="leise ${klasse}">${sub}</div>${spark ? fig('linien', 34, { reihen: [{ werte: spark, flaeche: true }], labels: spark.map(() => ''), min: Math.min(...spark) * .9, max: Math.max(...spark) * 1.05, ohneAchse: true }) : ''}</div>`;
+function widget(id) {
+  const f = ZR[DF.zr][0], zt = ZR[DF.zr][1], cn = DF.container === 'alle' ? 'alle Container' : DF.container;
+  const W = {
+    'k-leistung': () => kz('18,4', '/ 32 kW', '57 % des Anschlusses', reihe(24, (h, r) => 6 + 12 * Math.exp(-((h - 7) ** 2) / 8) + 3 * r, 4)),
+    'k-verbrauch': () => kz(de(1390 * f, 0), 'kWh', `${zt} · <span class="up">▲ 12 %</span> zur Vorperiode`, reihe(14, (i, r) => 40 + 15 * r, 9)),
+    'k-kosten': () => kz(de(282.7 * f, 2), '€', `${zt} · 0,2034 €/kWh`, reihe(14, (i, r) => 8 + 3 * r, 11)),
+    'k-gespart': () => kz('67', '%', '1 297 € seit Beginn gegen Dauerbetrieb', null, 'dn'),
+    'k-heizzeit': () => kz(de(482 * f, 0), 'h', `${zt} · Ø 3,1 h je Container und Tag`),
+    'k-heizen': () => kz('2', 'von 6', '1 Frostschutz · 1 Tür offen · 1 aus'),
+    'k-warn': () => kz('1', '', '<span class="st w">C-004 Tür offen seit 23:35</span>'),
+    'k-aussen': () => kz('2,4', '°C', 'morgen −3 bis 4 °C · Heizgrenze 16 °C', reihe(24, (h, r) => 2 + 3 * Math.sin((h - 9) / 4) + r, 5)),
+    'k-prognose': () => kz('612', '€', 'Dezember · bisher 118 € · Spanne 540–690 €'),
+    'k-erreichbar': () => kz('17', '/ 18', '1 Fühler Batterie 18 % (T-004)'),
+    'k-pumpe': () => kz('3,8', 'h heute', '16 Läufe · längster 22 min · normal'),
+    'k-innen': () => kz('19,9', '°C', 'Container mit Soll 21 °C · 4 von 5 am Soll'),
+    'd-leistung': () => fig('linien', 170, { reihen: [{ werte: reihe(24, (h, r) => h <= 23 ? (h >= 5 && h < 17 ? 14 + 10 * r + (h < 7 ? 8 : 0) : 2 + 2 * r) : null, 3), flaeche: true }], labels: STD, einheit: 'kW', grenze: { wert: 32, text: 'Anschluss 32 kW' }, min: 0, max: 36, jetzt: 23 }),
+    'd-tage': () => fig('saeulen', 190, { reihen: [0, 1, 2, 3, 4, 5].map(j => TAG30.map(t => t[j] * (DF.container === 'alle' || C[j].nr === DF.container ? 1 : 0))), labels: TAGE30, einheit: 'kWh', linie: AUSSEN30, namen: C.map(c => c.nr) }) + legende([...C.slice(0, 6).map((c, j) => [c.nr, FARBEN[j]]), ['außen °C', 'var(--error-color)', true]]),
+    'd-kumuliert': () => { let a = 0, b = 0; const jetzt = reihe(31, (i, r) => i < 6 ? (a += 18 + 6 * r) : null, 12), vor = reihe(31, (i, r) => (b += 17 + 5 * r), 13);
+      return fig('linien', 170, { reihen: [{ werte: jetzt, flaeche: true }, { werte: vor, farbe: 'var(--secondary-text-color)', strich: true }], labels: Array.from({ length: 31 }, (_, i) => `${i + 1}.`), einheit: '€' }) + legende([['Dezember', 'var(--primary-color)'], ['November', 'var(--secondary-text-color)', true]]); },
+    'd-temp': () => fig('linien', 170, { reihen: [...C.slice(0, 4).map((c, j) => ({ werte: reihe(24, (h, r) => j === 2 ? 5.5 + .8 * r : (h >= 5 && h < 17 ? 20.4 + .9 * r : 21 - (h < 5 ? (5 - h) * .9 : (h - 17) * .5)), j + 20) })), { werte: reihe(24, (h, r) => 2 + 3 * Math.sin((h - 9) / 4) + .5 * r, 5), farbe: 'var(--error-color)', strich: true }], labels: STD, einheit: '°C', min: -2, max: 24 }) + legende([...C.slice(0, 4).map((c, j) => [c.nr, FARBEN[j]]), ['außen', 'var(--error-color)', true]]),
+    'd-anteil': () => hbalken([['C-001 Polier', 1098 * f], ['C-002 Mannschaft', 575 * f, FARBEN[1]], ['C-004 Sanitär', 512 * f, FARBEN[2]], ['C-003 Magazin', 434 * f, FARBEN[3]], ['C-007 (abgezogen)', 257 * f, 'var(--secondary-text-color)'], ['C-008 Besprechung', 236 * f, FARBEN[5]]], 'kWh'),
+    'd-signatur': () => fig('streu', 190, { punkte: AUSSEN30.map((t, i) => [t, TAG30[i].reduce((a, v) => a + v, 0) + 6 * Math.sin(i), 0]), kurven: [v => 140 + 7.2 * Math.max(0, 16 - v) - 30], xmin: -4, xmax: 16, ymax: 260, xlab: 'außen', ylab: 'kWh/Tag' }),
+    'd-waerme': () => fig('waerme', 170, { werte: WAERME, einheit: 'kW' }),
+    'd-ersparnis': () => fig('saeulen', 170, { reihen: [reihe(9, (i, r) => 260 + 80 * r, 31)], vergleich: reihe(9, (i, r) => 820 + 120 * r, 32), labels: ['KW41', 'KW42', 'KW43', 'KW44', 'KW45', 'KW46', 'KW47', 'KW48', 'KW49'], einheit: 'kWh', farben: ['var(--primary-color)'] }) + legende([['mit Automatik', 'var(--primary-color)'], ['ohne (Dauerbetrieb, geschätzt)', 'var(--secondary-text-color)', true]]),
+    'd-pumpe': () => fig('saeulen', 150, { reihen: [reihe(14, (i, r) => 10 + 10 * r, 41)], labels: reihe(14, i => `${i + 23}.`), einheit: 'Läufe', farben: ['var(--info-color)'] }),
+    'l-top': () => hbalken([['C-001', 18.4], ['C-002', 11.2], ['C-004', 9.6], ['C-008', 6.3], ['C-003', .8]], 'kWh heute'),
+    'l-ereignisse': () => `<table>${EREIGNISSE.slice(0, 5).map(e => `<tr><td class="mono">${e[0]}</td><td>${e[2]}</td><td>${e[3]}</td></tr>`).join('')}</table>`,
+    'l-warn': () => `<table><tr><td><span class="st w">C-004</span></td><td>Tür offen seit 23:35 – Heizen pausiert</td><td>${k('Stumm')}</td></tr><tr><td><span class="st w">T-004</span></td><td>Batterie 18 %</td><td>${k('Erledigt')}</td></tr></table>`,
+    'l-naechste': () => `<table>${[['23:48', 'C-002', 'ein (Takt)'], ['04:54', 'C-001', 'Vorheizen beginnt'], ['05:12', 'C-002', 'Vorheizen beginnt'], ['05:24', 'C-004', 'Vorheizen beginnt'], ['06:06', 'C-008', 'Termin 07:00']].map(r => `<tr><td class="mono">${r[0]}</td><td><b class="mono">${r[1]}</b></td><td>${r[2]}</td></tr>`).join('')}</table>`,
+  };
+  return (W[id] || (() => ''))();
+}
+const dwKopf = (w, i) => `<header class="dw-kopf"><span>${KAT[w.id].t}</span>${DF.bearbeiten ? `<span class="dw-wz"><span class="filter klein">${['S', 'M', 'L'].map(g => `<button data-dg="${i}:${g}" class="${w.g === g ? 'an' : ''}">${g}</button>`).join('')}</span><button class="dw-x" data-dv="${i}:-1" aria-label="nach vorne">‹</button><button class="dw-x" data-dv="${i}:1" aria-label="nach hinten">›</button><button class="dw-x" data-dx="${i}" aria-label="entfernen">×</button></span>` : `<span class="leise dw-zr">${['k-leistung', 'k-heizen', 'k-warn', 'k-aussen', 'k-prognose', 'k-erreichbar', 'k-innen', 'k-gespart', 'd-leistung', 'd-kumuliert', 'd-waerme', 'd-ersparnis', 'k-pumpe', 'd-pumpe', 'd-temp'].includes(w.id) || w.id.startsWith('l-') ? '' : ZR[DF.zr][1]}</span>`}</header>`;
+V.dashboard = () => kopf('Start', 'Dashboard', `<button class="k ${DF.katalog ? 'p' : ''}" data-dk>+ Kachel</button><button class="k ${DF.bearbeiten ? 'p' : ''}" data-db>${DF.bearbeiten ? 'Fertig' : 'Anordnen'}</button>${k('Als Standard für alle …')}`) +
+  `<div class="dfilter karte"><span class="leise">Zeitraum</span><div class="filter">${Object.keys(ZR).map(z => `<button data-dz="${z}" class="${DF.zr === z ? 'an' : ''}">${z}</button>`).join('')}</div>
+    <span class="leise">Container</span><select class="feldchen" data-dc><option value="alle">alle</option>${C.map(c => `<option ${DF.container === c.nr ? 'selected' : ''}>${c.nr}</option>`).join('')}</select>
+    <span class="leise">Baustelle</span><select class="feldchen"><option>ÖWG Dobl Zwaring</option><option>alle Baustellen</option></select>
+    <span class="leise dfilter-r">${DASH.length} Kacheln · gilt für dich</span></div>` +
+  (DF.katalog ? `<section class="karte katalog"><header><h2>Kachel hinzufügen</h2><span class="leise">antippen = ein/aus · Größe danach unter „Anordnen“</span><button class="k" data-dk>Schließen</button></header>
+    <div class="kat">${KATALOG.map(([g, L]) => `<div><h6>${g}</h6>${L.map(([id, t]) => `<label class="kat-z"><input type="checkbox" data-dw="${id}" ${DASH.some(w => w.id === id) ? 'checked' : ''}> ${t}</label>`).join('')}</div>`).join('')}</div></section>` : '') +
+  `<div class="dash ${DF.bearbeiten ? 'bearb' : ''}">${DASH.map((w, i) => `<section class="karte dw g-${w.g}">${dwKopf(w, i)}<div class="dw-in">${widget(w.id)}</div></section>`).join('')}</div>`;
+
+/* ---------- mehr Diagramme in den Bereichen ---------- */
+const V0 = { ...V };
+V.uebersicht = () => { const s = V0.uebersicht(), i = s.indexOf('<section class="karte"><header><h2>Letzte Ereignisse');
+  return s.slice(0, i) + `<div class="zwei">${karte('Leistung heute', 'gestapelt je Container · Anschlussgrenze', '', fig('linien', 180, { reihen: [{ werte: reihe(24, (h, r) => h <= 23 ? (h >= 5 && h < 17 ? 14 + 10 * r + (h < 7 ? 8 : 0) : 2 + 2 * r) : null, 3), flaeche: true }], labels: STD, einheit: 'kW', grenze: { wert: 32, text: '32 kW' }, min: 0, max: 36, jetzt: 23 }))}${karte('Temperaturen heute', 'innen je Container · außen gestrichelt', '', fig('linien', 180, { reihen: [...C.slice(0, 4).map((c, j) => ({ werte: reihe(24, (h, r) => j === 2 ? 5.5 + .8 * r : (h >= 5 && h < 17 ? 20.4 + .9 * r : 21 - (h < 5 ? (5 - h) * .9 : (h - 17) * .5)), j + 20) })), { werte: reihe(24, (h, r) => 2 + 3 * Math.sin((h - 9) / 4) + .5 * r, 5), farbe: 'var(--error-color)', strich: true }], labels: STD, einheit: '°C', min: -2, max: 24 }))}</div>` + s.slice(i); };
+V.container = () => V0.container() + `<div class="zwei">${karte('Verbrauch je Container', '30 Tage', '', fig('saeulen', 180, { reihen: [0, 1, 2, 3, 4, 5].map(j => TAG30.map(t => t[j])), labels: TAGE30, einheit: 'kWh', namen: C.map(c => c.nr) }))}${karte('Heizzeit und Takt', 'heute · Anteil „ein“ je Stunde', '', fig('waerme', 180, { werte: C.slice(0, 7).map((c, j) => reihe(24, (h, r) => c.ab ? 0 : h >= 5 && h < 17 ? (j === 2 ? 0 : .3 + .7 * r) : (j === 2 ? .2 * r : 0), j + 50)), einheit: 'Anteil', namen: C.slice(0, 7).map(c => c.nr) }))}</div>`;
+V.plan = () => V0.plan() + karte('Gelernte Aufheizzeit', 'Minuten bis Soll je Container gegen Außentemperatur · 14 Tage', '', fig('linien', 170, { reihen: C.slice(0, 4).filter((c, j) => j !== 2).map((c, j) => ({ werte: reihe(14, (i, r) => 70 + 50 * Math.max(0, 4 - AUSSEN30[i + 10]) / 6 + 15 * r + j * 12, j + 60) })), labels: reihe(14, i => `${i + 23}.`), einheit: 'min', min: 0 }) + legende([['C-001', FARBEN[0]], ['C-002', FARBEN[1]], ['C-004', FARBEN[2]]]));
+V.pumpen = () => V0.pumpen() + `<div class="zwei">${karte('Läufe je Tag', 'U-002 · 14 Tage', '', fig('saeulen', 170, { reihen: [reihe(14, (i, r) => 10 + 10 * r, 41)], labels: reihe(14, i => `${i + 23}.`), einheit: 'Läufe', farben: ['var(--info-color)'] }))}${karte('Laufzeit je Lauf', 'heute · Grenze Dauerlauf 45 min', '', fig('linien', 170, { reihen: [{ werte: reihe(16, (i, r) => 8 + 14 * r, 42) }], labels: reihe(16, i => `${i + 1}.`), einheit: 'min', grenze: { wert: 45, text: 'Dauerlauf' }, min: 0, max: 50 }))}</div>`;
+V.ereignisse = () => { const s = V0.ereignisse(); return s.replace('<section class="karte">', karte('Ereignisse je Stunde', 'heute · nach Art', '', fig('saeulen', 140, { reihen: [reihe(24, (h, r) => h >= 4 && h < 18 ? 3 + 6 * r : r * 2, 71), reihe(24, (h, r) => r > .8 ? 1 : 0, 72), reihe(24, (h, r) => r > .7 ? 1 : 0, 73)], labels: STD, einheit: 'Anz.', farben: ['var(--success-color)', 'var(--warning-color)', 'var(--info-color)'], schritt: 3 }) + legende([['Schalten', 'var(--success-color)'], ['Warnung', 'var(--warning-color)'], ['Sonstiges', 'var(--info-color)']])) + '<section class="karte">'); };
+V.auswertung = () => { const s = V0.auswertung(); return s.replace('<div class="fig" id="fig"></div>', widget('d-tage')).replace('<section class="karte"><header><h2>Je Container', `<div class="zwei">${karte('Verbrauch gegen Außentemperatur', 'Energiesignatur · je Punkt ein Tag', '', widget('d-signatur'))}${karte('Leistung nach Wochentag und Stunde', 'Mittel 30 Tage', '', widget('d-waerme'))}</div><div class="zwei">${karte('Kosten kumuliert', 'gegen Vormonat', '', widget('d-kumuliert'))}${karte('Mit und ohne Automatik', 'je Woche', '', widget('d-ersparnis'))}</div><section class="karte"><header><h2>Je Container`); };
+V.abrechnung = () => V0.abrechnung() + `<div class="zwei">${karte('Anteil je Firma', 'November', '', hbalken([['Eigene Firma', 480.26, FARBEN[0], '480,26 €'], ['Elektro Huber', 104.01, FARBEN[1], '104,01 €'], ['Strabag', 47.94, FARBEN[2], '47,94 €']]))}${karte('Kosten je Monat und Firma', 'seit Beginn', '', fig('saeulen', 170, { reihen: [[40, 410, 480], [0, 72, 104], [0, 30, 48]], labels: ['Sep', 'Okt', 'Nov'], einheit: '€', namen: ['Eigene', 'Huber', 'Strabag'] }) + legende([['Eigene Firma', FARBEN[0]], ['Elektro Huber', FARBEN[1]], ['Strabag', FARBEN[2]]]))}</div>`;
+V.hochrechnung = () => { let a = 0; const bis = reihe(30, (i, r) => i < 10 ? (a += 380 + 60 * r) : null, 81), b = a, fort = reihe(30, (i, r) => i < 9 ? null : b + (i - 9) * 440, 82);
+  return V0.hochrechnung() + `<div class="zwei">${karte('Heizperiode kumuliert', 'bisher · Prognose · Spanne milder/kalter Winter', '', fig('linien', 190, { reihen: [{ werte: bis, flaeche: true }, { werte: fort, strich: true }], band: { oben: fort.map((v, i) => v === null ? null : v + (i - 9) * 70), unten: fort.map((v, i) => v === null ? null : v - (i - 9) * 60) }, labels: reihe(30, i => ['Okt', '', '', '', '', 'Nov', '', '', '', '', 'Dez', '', '', '', '', 'Jän', '', '', '', '', 'Feb', '', '', '', '', 'Mär', '', '', '', 'Apr'][i]), einheit: 'kWh', min: 0 }))}${karte('Signatur mit und ohne Automatik', 'Punkte: Tage · Linien: Signatur', '', fig('streu', 190, { punkte: [...AUSSEN30.map((t, i) => [t, 6 + 2.1 * Math.max(0, 16 - t) + 3 * Math.sin(i), 0]), ...[[2, 58, 1], [4, 52, 1], [-1, 66, 1]]], kurven: [v => 6 + 2.1 * Math.max(0, 16 - v), v => 20 + 3.1 * Math.max(0, 16 - v)], xmin: -4, xmax: 16, ymax: 80, xlab: 'außen', ylab: 'kWh/Tag' }) + legende([['mit Automatik', 'var(--primary-color)'], ['ohne (Baseline)', 'var(--accent-color)']]))}</div>`; };
+V.geraete = () => V0.geraete() + `<div class="zwei">${karte('Signalstärke', 'dBm · schwächer als −75 prüfen', '', hbalken(GERAETE.map(g => [g[0], 100 + g[5], g[5] < -75 ? 'var(--warning-color)' : 'var(--success-color)', g[5] + ' dBm'])))}${karte('Batterie', 'Bluetooth-Sensoren', '', hbalken([['T-001', 92], ['T-002', 81], ['K-004', 64, 'var(--success-color)'], ['T-004', 18, 'var(--error-color)']].map(x => [x[0], x[1], x[2] || (x[1] < 25 ? 'var(--error-color)' : 'var(--success-color)'), x[1] + ' %']), '', 100))}</div>`;
+V.inventar = () => V0.inventar() + karte('Verbrauch je Einsatz', 'kWh · alle Baustellen', '', hbalken([['C-001 · Lieboch (Feb–Jul)', 1840], ['C-001 · Dobl Zwaring (seit Okt)', 1098], ['C-002 · Kalsdorf (Mär–Sep)', 912], ['C-005 · Kalsdorf (seit Sep)', 690], ['C-002 · Dobl Zwaring (seit Okt)', 575], ['C-009 · Wundschuh (Jän–Jun)', 520], ['C-007 · Dobl Zwaring (Okt–30.11.)', 257, 'var(--secondary-text-color)']], 'kWh'));
+V.notprogramm = () => V0.notprogramm() + karte('Lebenszeichen letzte 24 h', 'grün: Lebenszeichen alle 5 min · gelb: Notbetrieb', '', fig('punkte', 120, { zeilen: [['P-001', reihe(288, i => i / 12, 1)], ['P-004', reihe(288, i => i / 12, 2)], ['P-008', reihe(288, i => i / 12).filter(h => h < 2.2 || h > 2.6), [[2.2, 2.6]]]] }));
+V.strom = () => V0.strom() + karte('Auslastung je Anschluss', 'heute · Grenze gestrichelt', '', fig('linien', 170, { reihen: [{ werte: reihe(24, (h, r) => h >= 5 && h < 17 ? 10 + 8 * r : 1 + r, 91) }, { werte: reihe(24, (h, r) => h >= 5 && h < 17 ? 3 + 4 * r : .5, 92) }], labels: STD, einheit: 'kW', grenze: { wert: 22, text: 'Verteiler 1: 22 kW' }, min: 0, max: 26 }) + legende([['Verteiler 1', FARBEN[0]], ['Verteiler 2', FARBEN[1]]]));
+
+/* ---------- Detail rechts ---------- */
+function detail(nr) {
+  const c = C.find(x => x.nr === nr), a = $('detail'); if (!c) return;
+  const pfad = [20.1, 20.4, 20.9, 21.2, 21.0, 20.6, 20.8, 21.3, 21.4, 21.1, 20.7, 21.0, 21.4];
+  const pts = pfad.map((v, i) => `${i * 100 / (pfad.length - 1)},${60 - (v - 19.5) * 25}`).join(' ');
+  a.innerHTML = `<div class="ak"><h3><span class="mono">${c.nr}</span> ${c.rolle}</h3><span class="st ${c.st[0]}">${c.st[1]}</span><button class="x" id="detail-zu" aria-label="Schließen">✕</button></div>
+    <div class="abschn">Jetzt</div>${raster([['Ist / Soll', `${de(c.ist)} / ${c.soll === null ? '–' : de(c.soll)} °C`], ['Modus', c.modus], ['Leistung', c.kw === null ? '–' : de(c.kw) + ' kW'], ['Nächste Schaltung', c.naechste], ['Tür', c.tuer]])}
+    <div class="abschn">Innen, letzte 3 h</div><div class="spark"><svg viewBox="0 0 100 60" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="var(--primary-color)" stroke-width="1.5" vector-effect="non-scaling-stroke"/><line x1="0" x2="100" y1="${60 - (21 - 19.5) * 25}" y2="${60 - (21 - 19.5) * 25}" stroke="var(--secondary-text-color)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/></svg></div>
+    <div class="abschn">Anlage</div>${raster([['Heizkörper', c.hk], ['Fühler', `<span class="mono">${c.fuehler}</span>`], ['Firma', c.firma], ['Lernstand', 'K innen 0,42 · Vorlauf 1,9 h · τ 6,1 h'], ['Heute', de(c.heute) + ' kWh']])}
+    <div class="knoepfe">${k('1 h heizen')}${k('Hand aus')}${k('Modus …')}${k('Soll …')}${k('Lernstand …')}${k('Abziehen …')}</div>`;
+  a.classList.add('an');
+  $('detail-zu').onclick = () => a.classList.remove('an');
+}
+
+/* ---------- Diagramme (eine kleine Bibliothek für alle Bereiche; im Code kämen die Werte von der Integration) ---------- */
+const FARBEN = ['var(--primary-color)', 'var(--accent-color)', '#7e57c2', '#26a69a', '#8d6e63', '#ec407a'];
+const zuf = s => () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };   // feste Beispielwerte
+const reihe = (n, f, seed = 1) => { const r = zuf(seed); return Array.from({ length: n }, (_, i) => f(i, r())); };
+const CH = {};
+let figNr = 0;
+const fig = (art, h = 200, o = {}) => { const id = 'f' + (++figNr); CH[id] = { art, o }; return `<div class="fig" data-ch="${id}" style="height:${h}px"></div>`; };
+const txt = (x, y, t, a = 'middle', c = 'var(--secondary-text-color)') => `<text x="${x}" y="${y}" font-size="10" text-anchor="${a}" fill="${c}">${t}</text>`;
+function achsen(W, H, m, max, n, labels, einheit, schritt) {
+  let s = '';
+  for (const f of [0, .5, 1]) { const y = H - m.u - f * (H - m.o - m.u); s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--divider-color)"/>` + txt(m.l - 4, y + 3, de(max * f, max < 10 ? 1 : 0), 'end'); }
+  if (einheit) s += txt(m.l + 4, m.o - 4, einheit, 'start');
+  const bw = (W - m.l - m.r) / n, jede = W < 520 ? Math.max(schritt || 1, Math.ceil(n / 6)) : (schritt || Math.ceil(n / 12));
+  labels.forEach((t, i) => { if (i % jede === 0) s += txt(m.l + i * bw + bw / 2, H - 6, t); });
+  return s;
+}
+const ZEICHNER = {
+  /* Säulen, gestapelt; o: { reihen: [[werte]…], labels, einheit, linie: [werte] (rechte Achse °C), namen } */
+  saeulen(W, H, o) {
+    const m = { l: 34, r: o.linie ? 28 : 8, o: 18, u: 20 }, n = o.labels.length, bw = (W - m.l - m.r) / n;
+    const sum = o.labels.map((_, i) => o.reihen.reduce((a, r) => a + (r[i] || 0), 0)), max = Math.max(...sum) * 1.1 || 1;
+    let s = achsen(W, H, m, max, n, o.labels, o.einheit, o.schritt);
+    for (let i = 0; i < n; i++) { let y = H - m.u; o.reihen.forEach((r, j) => { const h = (r[i] || 0) * (H - m.o - m.u) / max; y -= h; if (h > 0) s += `<rect x="${m.l + i * bw + 1}" y="${y}" width="${Math.max(1, bw - 2)}" height="${h}" fill="${o.farben ? o.farben[j] : FARBEN[j % 6]}" opacity=".85"><title>${o.labels[i]} · ${(o.namen || [])[j] || ''} ${de(r[i])} ${o.einheit || ''}</title></rect>`; }); }
+    if (o.vergleich) s += `<polyline fill="none" stroke="var(--secondary-text-color)" stroke-dasharray="3 3" points="${o.vergleich.map((v, i) => `${m.l + i * bw + bw / 2},${H - m.u - v * (H - m.o - m.u) / max}`).join(' ')}"/>`;
+    if (o.linie) { const lmin = Math.min(...o.linie) - 2, lmax = Math.max(...o.linie) + 2;
+      s += `<polyline fill="none" stroke="var(--error-color)" stroke-width="1.5" points="${o.linie.map((v, i) => `${m.l + i * bw + bw / 2},${H - m.u - (v - lmin) / (lmax - lmin) * (H - m.o - m.u)}`).join(' ')}"/>` + txt(W - m.r + 4, m.o + 4, `${de(lmax, 0)}°`, 'start', 'var(--error-color)') + txt(W - m.r + 4, H - m.u, `${de(lmin, 0)}°`, 'start', 'var(--error-color)'); }
+    return s;
+  },
+  /* Linien; o: { reihen: [{ werte, farbe, strich, flaeche }], labels, einheit, grenze: { wert, text }, min, max, jetzt } */
+  linien(W, H, o) {
+    const m = o.ohneAchse ? { l: 0, r: 0, o: 2, u: 2 } : { l: 34, r: 10, o: 18, u: 20 }, n = o.labels.length, alle = o.reihen.flatMap(r => r.werte).filter(v => v !== null);
+    const min = o.min ?? Math.min(0, ...alle), max = o.max ?? Math.max(...alle, o.grenze ? o.grenze.wert : -Infinity) * 1.1;
+    const x = i => m.l + i * (W - m.l - m.r) / (n - 1), y = v => H - m.u - (v - min) / (max - min) * (H - m.o - m.u);
+    let s = '';
+    if (!o.ohneAchse) for (const f of [0, .5, 1]) { const v = min + f * (max - min); s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--divider-color)"/>` + txt(m.l - 4, y(v) + 3, de(v, max - min < 10 ? 1 : 0), 'end'); }
+    if (o.einheit && !o.ohneAchse) s += txt(m.l + 4, m.o - 4, o.einheit, 'start');
+    const jede = W < 520 ? Math.ceil(n / 5) : Math.ceil(n / 10); o.labels.forEach((t, i) => { if (i % jede === 0) s += txt(x(i), H - 6, t); });
+    if (o.band) s += `<polygon fill="var(--primary-color)" opacity=".15" points="${o.band.oben.map((v, i) => v === null ? '' : `${x(i)},${y(v)}`).join(' ')} ${o.band.unten.map((v, i) => v === null ? '' : `${x(i)},${y(v)}`).reverse().join(' ')}"/>`;
+    o.reihen.forEach((r, j) => { const pts = r.werte.map((v, i) => v === null ? null : `${x(i)},${y(v)}`).filter(Boolean), f = r.farbe || FARBEN[j % 6];
+      if (r.flaeche) s += `<polygon fill="${f}" opacity=".18" points="${x(r.werte.findIndex(v => v !== null))},${y(min)} ${pts.join(' ')} ${x(r.werte.length - 1 - [...r.werte].reverse().findIndex(v => v !== null))},${y(min)}"/>`;
+      s += `<polyline fill="none" stroke="${f}" stroke-width="1.6" ${r.strich ? 'stroke-dasharray="4 3"' : ''} points="${pts.join(' ')}"/>`; });
+    if (o.grenze) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(o.grenze.wert)}" y2="${y(o.grenze.wert)}" stroke="var(--error-color)" stroke-dasharray="5 3"/>` + txt(W - m.r - 2, y(o.grenze.wert) - 4, o.grenze.text, 'end', 'var(--error-color)');
+    if (o.jetzt !== undefined) s += `<line x1="${x(o.jetzt)}" x2="${x(o.jetzt)}" y1="${m.o}" y2="${H - m.u}" stroke="var(--secondary-text-color)"/>` + txt(x(o.jetzt), m.o - 3, 'jetzt');
+    return s;
+  },
+  /* Punkte mit Kurve; o: { punkte: [[x,y,reihe]], kurve: x=>y, xlab, ylab, xmin, xmax, ymax } */
+  streu(W, H, o) {
+    const m = { l: 34, r: 10, o: 18, u: 24 }, x = v => m.l + (v - o.xmin) / (o.xmax - o.xmin) * (W - m.l - m.r), y = v => H - m.u - v / o.ymax * (H - m.o - m.u);
+    let s = '';
+    for (const f of [0, .5, 1]) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(o.ymax * f)}" y2="${y(o.ymax * f)}" stroke="var(--divider-color)"/>` + txt(m.l - 4, y(o.ymax * f) + 3, de(o.ymax * f, 0), 'end');
+    for (let v = Math.ceil(o.xmin / 5) * 5; v <= o.xmax; v += 5) s += txt(x(v), H - 8, `${v}°`);
+    s += txt(W - m.r, m.o + 10, o.xlab + ' →', 'end') + txt(m.l + 4, m.o - 4, o.ylab, 'start');
+    o.punkte.forEach(([a, b, r]) => { s += `<circle cx="${x(a)}" cy="${y(b)}" r="3" fill="${r ? 'var(--accent-color)' : 'var(--primary-color)'}" opacity=".75"/>`; });
+    (o.kurven || []).forEach((k, j) => { const pts = []; for (let v = o.xmin; v <= o.xmax; v += .5) pts.push(`${x(v)},${y(Math.max(0, k(v)))}`); s += `<polyline fill="none" stroke="${j ? 'var(--accent-color)' : 'var(--primary-color)'}" stroke-width="1.6" points="${pts.join(' ')}"/>`; });
+    return s;
+  },
+  /* Wärmebild Wochentag × Stunde; o: { werte: [[24]×7], einheit } */
+  waerme(W, H, o) {
+    const m = { l: o.namen ? 42 : 26, r: 6, o: 4, u: 16 }, max = Math.max(...o.werte.flat()) || 1, cw = (W - m.l - m.r) / 24, chh = (H - m.o - m.u) / o.werte.length;
+    let s = ''; const T = o.namen || ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    o.werte.forEach((z, d) => { s += txt(m.l - 4, m.o + d * chh + chh / 2 + 3, T[d], 'end'); z.forEach((v, h) => { s += `<rect x="${m.l + h * cw}" y="${m.o + d * chh}" width="${cw - 1}" height="${chh - 1}" fill="var(--primary-color)" opacity="${.06 + .94 * v / max}"><title>${T[d]} ${h}:00 · ${de(v)} ${o.einheit}</title></rect>`; }); });
+    for (let h = 0; h < 24; h += W < 520 ? 6 : 3) s += txt(m.l + h * cw + cw / 2, H - 4, String(h).padStart(2, '0'));
+    return s;
+  },
+  /* Zeitleiste Punkte je Zeile (Lebenszeichen); o: { zeilen: [[name, [stunden…], [ausfälle]]] } */
+  punkte(W, H, o) {
+    const m = { l: 50, r: 8, o: 4, u: 16 }, zh = (H - m.o - m.u) / o.zeilen.length, x = h => m.l + h / 24 * (W - m.l - m.r);
+    let s = '';
+    o.zeilen.forEach(([n, P, A], i) => { const y = m.o + i * zh + zh / 2; s += txt(m.l - 6, y + 3, n, 'end', 'var(--primary-text-color)') + `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--divider-color)"/>`;
+      P.forEach(h => { s += `<circle cx="${x(h)}" cy="${y}" r="1.6" fill="var(--success-color)"/>`; }); (A || []).forEach(([a, b]) => { s += `<rect x="${x(a)}" y="${y - 4}" width="${x(b) - x(a)}" height="8" fill="var(--warning-color)" opacity=".7"/>`; }); });
+    for (let h = 0; h <= 24; h += 6) s += txt(x(h), H - 4, String(h).padStart(2, '0'));
+    return s;
+  },
+};
+/* Balken als HTML-Zeilen (Anteile, Rangliste) */
+const hbalken = (L, einheit = '', max = Math.max(...L.map(x => x[1]))) => `<div class="hb">${L.map(([n, v, f, z]) => `<div class="hb-z"><span class="hb-n">${n}</span><span class="hb-b"><i style="width:${v / max * 100}%;background:${f || 'var(--primary-color)'}"></i></span><span class="hb-v num">${z || de(v, 0) + ' ' + einheit}</span></div>`).join('')}</div>`;
+const legende = (L) => `<div class="legende">${L.map(([t, f, strich]) => `<span><i style="background:${f};${strich ? 'height:2px' : ''}"></i>${t}</span>`).join('')}</div>`;
+const ROs = [];
+function chartsAnbinden() {
+  while (ROs.length) ROs.pop().disconnect();
+  document.querySelectorAll('.fig[data-ch]').forEach(f => { const c = CH[f.dataset.ch]; if (!c) return;
+    const zeichne = () => { const W = f.clientWidth, H = f.clientHeight; if (W < 80 || H < 20) return; f.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${ZEICHNER[c.art](W, H, c.o)}</svg>`; };
+    const ro = new ResizeObserver(zeichne); ro.observe(f); ROs.push(ro); });
+}
+
+/* Beispielreihen */
+const STD = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'));
+const TAGE30 = Array.from({ length: 30 }, (_, i) => `${i + 1}.`);
+const LEISTUNG = [[3.2, 2.0, 0, 2.0, 0, 0], [0, 0, 0, 0, 0, 0]].length && C.filter(c => !c.ab).map((c, j) => reihe(24, (h, r) => h >= 5 && h < 17 ? (c.kw || 1.6) * (.4 + .6 * r) : h < 5 && j === 2 ? .4 * r : 0, j + 3));
+const AUSSEN30 = reihe(30, (i, r) => 7 - i * .3 + 3 * Math.sin(i / 3) + r, 7);
+const TAG30 = AUSSEN30.map((t, i) => [38, 20, 17, 15, i < 29 ? 9 : 0, 8].map(v => v * (1 + Math.max(0, 12 - t) / 18)));
+const WAERME = Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => d < 4 ? (h >= 5 && h < 17 ? 6 + 10 * Math.exp(-((h - 6) ** 2) / 3) : .5) : d === 4 ? (h >= 5 && h < 12 ? 8 : .5) : .4));
+
+/* ---------- Navigation und Zeichnen ---------- */
+function navZeichnen() {
+  $('nav').innerHTML = NAV.map(([g, L]) => `<h6>${g}</h6>${L.map(([key, t, ic, z, art]) => `<a data-geh="${key}" class="${ansicht === key ? 'an' : ''}" tabindex="0"><svg class="i"><use href="#${ic}"/></svg>${t}${z ? `<span class="z ${art || ''}">${z}</span>` : ''}</a>`).join('')}`).join('');
+}
+function zeichnen() {
+  navZeichnen(); for (const x in CH) delete CH[x]; $('main').innerHTML = V[ansicht](); chartsAnbinden();
+  $('main').scrollTop = 0;
+}
+function geh(v) { ansicht = v; auswahl.clear(); $('detail').classList.remove('an'); $('nav').classList.remove('auf'); zeichnen(); }
+
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-geh]'); if (g) return geh(g.dataset.geh);
+  const cb = e.target.closest('[data-cb]'); if (cb) { cb.checked ? auswahl.add(cb.dataset.cb) : auswahl.delete(cb.dataset.cb); return zeichnen(); }
+  if (e.target.closest('.mehrfach .k') && e.target.textContent === 'Auswahl aufheben') { auswahl.clear(); return zeichnen(); }
+  const tr = e.target.closest('tr[data-nr]'); if (tr && !e.target.closest('input')) return detail(tr.dataset.nr);
+  if (e.target.closest('#exp-schalter')) return $('hinweis').classList.add('an');
+  if (e.target.closest('#hinweis-zu2')) return $('hinweis').classList.remove('an');
+  if (e.target.closest('[data-dk]')) { DF.katalog = !DF.katalog; return zeichnen(); }
+  if (e.target.closest('[data-db]')) { DF.bearbeiten = !DF.bearbeiten; DF.katalog = false; return zeichnen(); }
+  const dz = e.target.closest('[data-dz]'); if (dz) { DF.zr = dz.dataset.dz; return zeichnen(); }
+  const dw = e.target.closest('[data-dw]'); if (dw) { const id = dw.dataset.dw, i = DASH.findIndex(w => w.id === id); if (i >= 0) DASH.splice(i, 1); else DASH.unshift({ id, g: KAT[id].g }); return zeichnen(); }
+  const dg = e.target.closest('[data-dg]'); if (dg) { const [i, g] = dg.dataset.dg.split(':'); DASH[+i].g = g; return zeichnen(); }
+  const dx = e.target.closest('[data-dx]'); if (dx) { DASH.splice(+dx.dataset.dx, 1); return zeichnen(); }
+  const dv = e.target.closest('[data-dv]'); if (dv) { const [i, d] = dv.dataset.dv.split(':').map(Number), j = i + d; if (j >= 0 && j < DASH.length) [DASH[i], DASH[j]] = [DASH[j], DASH[i]]; return zeichnen(); }
+  const s = e.target.closest('.schalter'); if (s) { s.classList.toggle('an'); return; }
+  const fb = e.target.closest('.filter button'); if (fb) { fb.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('an', b === fb)); return; }
+});
+document.addEventListener('change', e => { if (e.target.matches('[data-dc]')) { DF.container = e.target.value; zeichnen(); } });
+document.addEventListener('input', e => { if (e.target.matches('.raster input')) e.target.classList.add('geaendert'); });
+let gDruck = false;
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, select')) { if (e.key === 'Escape') e.target.blur(); return; }
+  if (e.key === '/') { e.preventDefault(); $('suche').focus(); }
+  else if (e.key === 'Escape') $('detail').classList.remove('an');
+  else if (e.key === 'g') gDruck = true;
+  else if (gDruck) { gDruck = false; const m = { 'ü': 'uebersicht', u: 'uebersicht', h: 'plan', a: 'auswertung', c: 'container', e: 'ereignisse', g: 'geraete' }[e.key]; if (m) geh(m); }
+  else if (e.key === 'Enter' && e.target.matches('tr[data-nr]')) detail(e.target.dataset.nr);
+});
+$('nav-auf').onclick = () => $('nav').classList.toggle('auf');
+$('hinweis-zu').onclick = () => $('hinweis').classList.remove('an');
+
+/* ---------- Vorführ-Leiste ---------- */
+const ZEIGEN = [['dashboard', 'Dashboard'], ['dashboard+katalog', 'Dashboard · Kachel hinzufügen'], ['dashboard+anordnen', 'Dashboard · Anordnen (Größe, Reihenfolge)'], ['uebersicht', 'Leitstand'], ['uebersicht+detail', 'Leitstand · Container im Detail'], ['uebersicht+mehr', 'Leitstand · Mehrfachauswahl'], ['container', 'Container'], ['plan', 'Heizplan'], ['auswertung', 'Auswertung'], ['abrechnung', 'Abrechnung'],
+  ['hochrechnung', 'Hochrechnung & Baseline'], ['geraete', 'Geräte'], ['inventar', 'Inventar & Einsätze'], ['notprogramm', 'Notprogramm'], ['ereignisse', 'Ereignisse'], ['meldungen', 'Warnungen & Tickets'], ['pumpen', 'Pumpen'],
+  ['heizung', 'Einstellungen · Heizung (geändert)'], ['strom', 'Strom & Staffelung'], ['firmen', 'Firmen'], ['wetter', 'Wetter & Kalender'], ['benachrichtigung', 'Benachrichtigung & Bericht'], ['baustelle', 'Baustelle'], ['system', 'Einstellungen · Expertenmodus global'], ['standard', 'Expertenmodus ausschalten (Rückfrage)']];
+$('d-zeigen').innerHTML = ZEIGEN.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+$('d-zeigen').onchange = e => { const [v, x] = e.target.value.split('+'); $('hinweis').classList.remove('an');
+  if (v === 'standard') { geh('system'); $('hinweis').classList.add('an'); return; }
+  DF.katalog = x === 'katalog'; DF.bearbeiten = x === 'anordnen';
+  geh(v); if (x === 'detail') detail('C-004'); if (x === 'mehr') { auswahl = new Set(['C-001', 'C-002']); zeichnen(); } if (x === 'katalog' || x === 'anordnen') zeichnen();
+  if (v === 'heizung') { const i = document.querySelector('.raster input'); if (i) { i.value = '21,5'; i.classList.add('geaendert'); } } };
+$('d-breite').onchange = e => { $('buehne').classList.toggle('handy', e.target.value === 'handy'); };
+$('d-thema').onchange = e => { $('app').classList.toggle('dunkel', e.target.value === 'dunkel'); };
+if (matchMedia('(prefers-color-scheme: dark)').matches) { $('d-thema').value = 'dunkel'; $('app').classList.add('dunkel'); }
+zeichnen();
+}
+</script>
+</body>
+</html>
