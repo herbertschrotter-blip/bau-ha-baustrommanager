@@ -132,13 +132,13 @@ Entschieden (Herbert 07.12.2026):
   Heizkörper an einem anderen Plug angesteckt, endet sein Einsatz dort und beginnt beim neuen Plug (Verbrauch zählt
   über die Statistik des Plugs im jeweiligen Zeitraum). Der heutige Name aus dem Plug (`002-01_C_HZ_MAN_Konvektor01`)
   entfällt mit der Umstellung (L6).
+- **Messwerte** behalten ihre Endungen: `sensor.p_017_leistung`, `sensor.p_017_energie`, `sensor.t_008_temperatur`,
+  `_feuchte`, `_batterie`, `binary_sensor.k_005_tuer` (wie §3).
+- **Umstellung Container für Container:** Die Integration baut Regeln und Vorschau; Herbert stellt jeden Container mit
+  einem Klick selbst um (Übernehmen, Rückgängig) und prüft ihn danach. Keine Umstellung aller Container in einem Schritt.
 
 Offen (vor .02 Namen und .06 Umstellung, Herbert entscheidet – Stand 07.12.2026 nachts):
 - **Fremdcontainer:** bleiben je Baustelle (`C-STRA-01`) und scheiden beim Abziehen aus – wie im Inventar-Bauplan.
-- **Messwerte:** `sensor.p_017_leistung`, `sensor.p_017_energie`, `sensor.t_008_temperatur` … – Endungen wie bisher
-  (§4 Inventar-Bauplan)?
-- **Umstellung:** Die neuen Regeln lassen auf der Seite sofort an allen Containern „⚠ weichen ab“ erscheinen. Umstellen mit
-  der vorhandenen Vorschau, Container für Container, oder alles in einem Schritt nach einer Sicherung?
 - **Gerät tauschen/umstecken und Rolle ändern** ohne Abziehen (L5, noch offen): Knöpfe am Gerät bzw. am Container.
 - **Geräte ohne Schalter** (Fühler, Kontakte) erkennt die Integration über das HA-Gerät; ihre `statistik_ids` sind leer
   (kein Verbrauch).
