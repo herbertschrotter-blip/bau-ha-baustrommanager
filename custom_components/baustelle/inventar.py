@@ -6,7 +6,7 @@ Datenbank über allen Baustellen; Namen, Labels und Nummern kommen aus `logik/in
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 import functools
 import logging
 import time
@@ -23,16 +23,17 @@ from homeassistant.util import dt as dt_util
 from .const import CONF_BEREICH, DOMAIN, SUB_GERAET
 from .db import DATA_DB
 from .db import inventar as db_inventar
-from .abgleich import nicht_in_ha
+from .abgleich import async_abgleich, nicht_in_ha
 from .kern.einrichtung import _sensor_am_geraet
 from .konflikt import async_belegt_von, async_loesen
 from .inventar_geraete import (
-    _entitaeten, _schalter, async_bestand, async_verweise, async_zuordnen, kandidaten, sensor_plan, status_uebernehmen,
+    _entitaeten, _kennung, _schalter, async_bestand, async_verweise, async_zuordnen, kandidaten, sensor_plan, status_uebernehmen,
     zuordnen_pruefen,
 )
 from .logik.inventar import (
-    AM_CONTAINER, CONTAINER_ARTEN, GERAETE, HAENGT, SENSOR_TYP, STATUS_AUSRUESTUNG, InventarFehler, abweichend,
-    aufbereiten, firmenkuerzel_pruefen, mit_zuordnung, nicht_eingetragen, nummer_frei, praefix, vorschau,
+    AM_CONTAINER, BUCHSTABE, CONTAINER_ARTEN, GERAETE, HAENGT, SENSOR_TYP, STATUS_AUSRUESTUNG, VERBRAUCHER, InventarFehler,
+    abweichend, aufbereiten, firmenkuerzel_pruefen, mit_zuordnung, nicht_eingetragen, nummer_frei, nummern_aus, praefix,
+    vorschau,
 )
 from .logik.rechte import darf
 
@@ -284,6 +285,21 @@ def _geraet(hass: HomeAssistant, entity_id: str | None) -> tuple[dict[str, Any] 
     return {"id": geraet.id, "name": geraet.name_by_user or geraet.name, "original": geraet.name}, entitaeten, namen
 
 
+class _Nummern:
+    """Inventarnummern für die Vorschau (Regel `logik.inventar.nummern_aus`) plus die Kennung eines HA-Geräts."""
+
+    def __init__(self, roh: Mapping[str, Any]) -> None:
+        n = nummern_aus(roh)
+        self.kennung, self.plug, self.verbraucher, self.frei = n["kennung"], n["plug"], n["verbraucher"], n["frei"]
+
+    def naechste(self, typ: str) -> int:
+        return int(self.frei[BUCHSTABE[typ]])
+
+    def von_geraet(self, hass: HomeAssistant, device_id: str | None) -> int | None:
+        geraet = dr.async_get(hass).async_get(device_id) if device_id else None
+        return self.kennung.get(_kennung(geraet)) if geraet is not None else None
+
+
 def vorschau_eingabe(hass: HomeAssistant, roh: dict[str, Any], container_id: str) -> dict[str, Any] | None:
     """Ist-Zustand eines Containers aus HA für `logik.inventar.vorschau` (liest nur)."""
     c = next((x for x in roh["container"] if x["id"] == container_id), None)
@@ -299,6 +315,7 @@ def vorschau_eingabe(hass: HomeAssistant, roh: dict[str, Any], container_id: str
                  if e["container_id"] == container_id and not e.get("bis") and e.get("geraet_id") and e.get("gg")}
     geraete = sorted(st.geraete_in(bid), key=lambda g: (gg_vorher.get(g.id) is None, gg_vorher.get(g.id) or 0, g.name))
     plugs, naechstes = [], max(gg_vorher.values(), default=0)
+    nummern = _Nummern(roh)
     for g in geraete:
         if (gg := gg_vorher.get(g.id)) is None:
             naechstes += 1
@@ -306,27 +323,47 @@ def vorschau_eingabe(hass: HomeAssistant, roh: dict[str, Any], container_id: str
         geraet, entitaeten, namen = _geraet(hass, g.schalter)
         schalter = next((e for e in entitaeten if e["entity_id"] == g.schalter), None) or {"entity_id": g.schalter, "name": None}
         messwerte = [e for e in entitaeten if e["entity_id"] in (g.leistung, g.energie)]   # nur die, mit denen sie zählt
-        plugs.append({"gg": gg, "gg_fest": g.id in gg_vorher, "geraet_id": g.id, "name": g.name, "rolle": g.rolle, "typ": g.typ, "geraet": geraet,
+        vtyp = VERBRAUCHER.get(g.rolle or "")
+        plugs.append({"nr": nummern.plug.get(g.id) or nummern.von_geraet(hass, (geraet or {}).get("id")),
+                      "verbraucher_nr": nummern.verbraucher.get(g.id) if vtyp else None,
+                      "gg": gg, "gg_fest": g.id in gg_vorher, "geraet_id": g.id, "name": g.name, "rolle": g.rolle, "typ": g.typ, "geraet": geraet,
                       "schalter": schalter, "entitaeten": messwerte,
                       "plug_name": geraet["original"] if geraet else None, "labels": namen})
     sensoren = []
     for x in st.sensoren(bid):   # BSM-034.03: Fühler, Türen, Fenster (Licht nicht)
         if (typ := SENSOR_TYP.get(x.art)) is not None:
             geraet, entitaeten, namen = _geraet(hass, x.entity_id)
-            sensoren.append({"typ": typ, "geraet": geraet, "entitaeten": entitaeten, "labels": namen})
+            sensoren.append({"typ": typ, "nr": nummern.von_geraet(hass, (geraet or {}).get("id")), "geraet": geraet,
+                             "entitaeten": entitaeten, "labels": namen})
     firma = next((f["name"] for f in roh["firmen"] if c.get("firma_kuerzel") and f.get("kuerzel") == c["firma_kuerzel"]), None)
-    return {"art": c["art"], "firma": firma, "plugs": plugs, "sensoren": sensoren,
+    return {"art": c["art"], "firma": firma, "plugs": plugs, "sensoren": sensoren, "nummern": nummern,
             "baustelle_id": einsatz["baustelle_id"], "bereich_id": bid,
             "praefix": praefix(nr=c.get("nr"), firma=c.get("firma_kuerzel"), fremd_nr=c.get("fremd_nr"))}
 
 
-async def async_vorschau(hass: HomeAssistant, db: Any, container_id: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
-    """(Eingabe, Vorschau) eines Containers mit Bereich auf einer geladenen Baustelle, sonst None – auch fürs Ausführen."""
+async def async_vorschau(hass: HomeAssistant, db: Any, container_id: str, *, sichern: bool = False
+                         ) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """(Eingabe, Vorschau) eines Containers mit Bereich auf einer geladenen Baustelle, sonst None – auch fürs Ausführen.
+
+    Liest nur. Mit `sichern` (Umbenennen ausführen) trägt vorher der Abgleich nach, was HA dem Container zuordnet, und
+    der Bestand bekommt seine Inventarnummern und Heizkörper (`db.inventar.nachtragen`) – so benennt das Umbenennen nur
+    nach Nummern, die im Inventar stehen (Etappe L2)."""
+    if sichern:
+        if (st := _steuerung_von(hass, await db.async_ausfuehren(db_inventar.lesen), container_id)) is not None:
+            await async_abgleich(hass, st)
+        await db.async_ausfuehren(lambda v: db_inventar.nachtragen(v, dt_util.utcnow()))
     roh = await db.async_ausfuehren(db_inventar.lesen)
     eingabe = vorschau_eingabe(hass, roh, container_id) if roh is not None else None
     if eingabe is None:
         return None
     return eingabe, vorschau(eingabe, _belegt(hass))
+
+
+def _steuerung_von(hass: HomeAssistant, roh: dict[str, Any] | None, container_id: str) -> Any:
+    """Steuerung der Baustelle, auf der der Container gerade im Einsatz ist (None: keiner, Baustelle nicht geladen)."""
+    einsatz = next((e for e in (roh or {}).get("einsaetze") or [] if e["container_id"] == container_id and not e.get("bis")), None)
+    entry = hass.config_entries.async_get_entry(einsatz["baustelle_id"]) if einsatz else None
+    return getattr(entry, "runtime_data", None) if entry is not None and entry.domain == DOMAIN else None
 
 
 def _belegt(hass: HomeAssistant) -> set[str]:
@@ -445,8 +482,12 @@ def zuordnen_vorschau(hass: HomeAssistant, roh: dict[str, Any], container_id: st
         raise LookupError("Container ohne Bereich auf einer geladenen Baustelle")
     st = entry.runtime_data
     eingetragen = typ not in AM_CONTAINER or sensor_plan(st, eingabe["bereich_id"], typ, ents) is not None
+    nummern: _Nummern = eingabe["nummern"]
+    vtyp = VERBRAUCHER.get(HAENGT.get(haengt or "konvektor", HAENGT["konvektor"])[0]) if typ == "PLUG" else None
     neu = mit_zuordnung(eingabe, typ=typ, geraet=info, entitaeten=entitaeten, labels_=labels_, schalter=kanal,
-                        haengt=haengt, verdrahtet=eingetragen, shelly=shelly)
+                        haengt=haengt, verdrahtet=eingetragen, shelly=shelly,
+                        nr=nummern.von_geraet(hass, geraet.id) or nummern.naechste(typ),
+                        verbraucher_nr=nummern.naechste(vtyp) if vtyp else None)
     return vorschau(neu, _belegt(hass)), {"device_id": geraet.id, "typ": typ, "name": info["name"], "eingetragen": eingetragen,
                                           **({} if eingetragen else {"hinweis": nicht_eingetragen(typ)})}
 

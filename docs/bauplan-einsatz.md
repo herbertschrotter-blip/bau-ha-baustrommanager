@@ -110,7 +110,7 @@ Zeitpunkt des Löschens, Grund „in HA gelöscht“, Meldung auf der Seite zum 
 | ☐ | Schritt | Inhalt | Herbert sieht |
 |---|---|---|---|
 | ☑ | .01 Mockup (abgenommen 06.12.2026) | Container abziehen, anmelden, umziehen; Geschichte des Containers; Rangliste/Abrechnung mit abgezogenem Container; Vorschau der Umstellung | Mockup |
-| ☐ | .02 Regeln | `logik/inventar.py` Namen §3, `logik/einsatz.py` Zeiträume schneiden, Verbrauch je Einsatz, ein offener Einsatz – mit Tests | nichts |
+| ☑ | .02 Regeln (0.8.213) | `logik/inventar.py` Namen §3 aus der Inventarnummer (`geraet_name`, `nummern_nachtragen`), Heizkörper/Bautrockner als eigener Inventar-Eintrag (`db/inventar.nachtragen`), Vorschau je Container nur mit Nummern aus dem Inventar (vorher Abgleich) – mit Tests; Zeiträume und Verbrauch je Einsatz kamen mit .04 | „⚠ weichen ab“ an allen Containern bis zur Umstellung |
 | ☑ | .03 Datenbank | 0.8.209: Aufbau 12 (§4), SQLite und PostgreSQL, Rückweg | nichts |
 | ☑ | .04 Rechnung (0.8.209) | Auswertung, Rangliste, Abrechnung, CSV über Einsätze (§6) – behebt Befund 2 | abgezogene Container in Statistik und Abrechnung |
 | ◐ | .05 Abläufe (0.8.211: Abziehen, Anmelden; offen Tauschen, Rolle ändern) | Abziehen, Anmelden, Umziehen, Tauschen, Abgleich bei Löschen in HA (§5) – Schnittstelle und Seite | neue Knöpfe |

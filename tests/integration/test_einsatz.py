@@ -187,3 +187,37 @@ async def test_abziehen_und_wieder_anmelden(hass: HomeAssistant, baustelle, hass
     # noch einmal anmelden geht nicht (steht schon auf der Baustelle)
     await ws.send_json({"id": 5, "type": "baustelle/container_neu", "entry_id": baustelle.entry_id, "art": "SAN", "container_id": "c-2", "name": "Sanitär 2"})
     assert not (await ws.receive_json())["success"]
+
+
+async def test_nummern_und_heizkoerper_nachtragen(hass: HomeAssistant, baustelle) -> None:
+    """Etappe L2: Bestand bekommt Inventarnummern (je Buchstabe, Reihenfolge der Anlage), jedes Heizgerät mit Plug im
+    Inventar einen eigenen Heizkörper-Eintrag (H-NNN) am selben Gerät; zweimal nachtragen ändert nichts. Die Vorschau
+    benennt danach Plug, Messwerte und Heizkörper nach ihren Nummern."""
+    from custom_components.baustelle.db.inventar import nachtragen   # noqa: PLC0415
+    from custom_components.baustelle.inventar import async_vorschau   # noqa: PLC0415
+
+    await hass.async_block_till_done()
+    await _vorbereiten(hass, baustelle)
+    db = hass.data[DATA_DB]
+    jetzt = dt_util.utcnow()
+    erst = await db.async_ausfuehren(lambda v: nachtragen(v, jetzt))
+    assert erst == {"verbraucher": 1, "nummern": 2}
+    assert await db.async_ausfuehren(lambda v: nachtragen(v, jetzt)) == {"verbraucher": 0, "nummern": 0}
+
+    def lesen(v):
+        a = {r.id: dict(r._mapping) for r in v.execute(select(s.ausruestung))}
+        e = [dict(r._mapping) for r in v.execute(select(s.ausruestung_einsatz))]
+        return a, e
+    ausr, einsaetze = await db.async_ausfuehren(lesen)
+    assert ausr["a-1"]["nr"] == 1
+    hz = next(x for x in ausr.values() if x["typ"] == "HZ")
+    assert hz["nr"] == 1 and hz["kennung"] is None
+    hz_einsatz = next(e for e in einsaetze if e["ausruestung_id"] == hz["id"])
+    assert (hz_einsatz["container_id"], hz_einsatz["geraet_id"], hz_einsatz["bis"]) == ("c-2", HK2, None)
+
+    eingabe, v = await async_vorschau(hass, db, "c-2")
+    plug = next(p for p in eingabe["plugs"] if p["geraet_id"] == HK2)
+    assert (plug["nr"], plug["verbraucher_nr"]) == (1, 1)
+    neu = {s_["ziel"]: s_["neu"] for s_ in v["schritte"] if s_["ref"] == HK2}
+    assert neu.get("unter_eintrag") == "H-001"
+    assert any(s_["neu"] == "switch.p_001" for s_ in v["schritte"] if s_["ziel"] == "entitaet_id")

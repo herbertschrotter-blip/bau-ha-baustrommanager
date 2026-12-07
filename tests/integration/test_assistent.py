@@ -49,8 +49,8 @@ def _neues_geraet(hass: HomeAssistant, art: str = "plug") -> str:
 
 def _zustaende_umziehen(hass: HomeAssistant) -> None:
     """Was die echte Plattform nach dem Umbenennen tut: Zustand unter der neuen Entity-ID, die alte ist frei."""
-    for alt, neu in (("switch.hk1", "switch.001_01_c_plug_pol"), ("sensor.hk1_power", "sensor.001_01_c_plug_pol_leistung"),
-                     ("sensor.temp_c1", "sensor.001_c_temp_pol_temperatur"), ("switch.shellyplugsg3_8c1a", "switch.001_02_c_plug_pol")):
+    for alt, neu in (("switch.hk1", "switch.p_001"), ("sensor.hk1_power", "sensor.p_001_leistung"),
+                     ("sensor.temp_c1", "sensor.t_001_temperatur"), ("switch.shellyplugsg3_8c1a", "switch.p_002")):
         if (zustand := hass.states.get(alt)) is not None:
             hass.states.async_remove(alt)
             hass.states.async_set(neu, zustand.state)
@@ -83,13 +83,13 @@ async def test_typen_und_vorschau(hass: HomeAssistant, baustelle_register, hass_
                       name="Konvektor Polier")
     assert v["success"], v
     r = v["result"]
-    assert r["im_inventar"] and r["container"] == "001_C_POL" and r["frei"] is True
+    assert r["im_inventar"] and r["container"] == "C-001" and r["frei"] is True
     geraet = next(s for s in r["schritte"] if s["ziel"] == "geraet" and s["ref"] == dev)
     assert geraet["neu"] == "Konvektor Polier" and geraet["frei"] is True
     eid = next(s for s in r["schritte"] if s["ziel"] == "entitaet_id" and s["ref"] == "switch.shellyplugsg3_8c1a")
-    assert eid["neu"] == "switch.001_02_c_plug_pol"   # Entity-ID folgt dem Schema
+    assert eid["neu"] == "switch.p_002"   # Entity-ID folgt dem Schema
     # Entscheidung A: nur die Zeilen des neuen Geräts – Heizkörper 1 und der Fühler des Containers bleiben
-    assert {s["gruppe"] for s in r["schritte"]} == {"001-02_C_PLUG_POL"}
+    assert {s["gruppe"] for s in r["schritte"]} == {"P-002"}
     assert not any(s["ref"] in ("switch.hk1", "sensor.temp_c1") for s in r["schritte"])
     falsch = await _senden(ws, 6, type="baustelle/geraet_vorschau", entry_id=entry.entry_id, bereich_id=C1, device_id=dev, typ="fuehler")
     assert not falsch["success"] and "passt nicht" in falsch["error"]["message"]
@@ -108,11 +108,11 @@ async def test_hinzufuegen_umbenennen_und_rueckgaengig(hass: HomeAssistant, baus
     assert a["success"], a
     r = a["result"]
     assert r["umbenannt"]["status"] == "ausgefuehrt" and r["umbenannt"]["anzahl"] > 0 and r["rueck"]
-    sub = next(s for s in entry.subentries.values() if s.data.get("schalter") == "switch.001_02_c_plug_pol")
+    sub = next(s for s in entry.subentries.values() if s.data.get("schalter") == "switch.p_002")
     assert sub.data["bereich"] == C1 and sub.data["rolle"] == "heizkoerper" and sub.data["typ"] == "konvektor"
     st = entry.runtime_data
     assert st.e["geraete"][sub.subentry_id]["nenn_kw"] == 2.0 and st.e["bereiche"][C1]["primaer"] == sub.subentry_id
-    assert dr.async_get(hass).async_get(dev).name_by_user == "001-02_C_PLUG_POL"
+    assert dr.async_get(hass).async_get(dev).name_by_user == "P-002"
     # Entscheidung A: nur das neue Gerät – Heizkörper 1 und der Fühler behalten ihre Namen
     assert er.async_get(hass).async_get("switch.hk1") is not None and er.async_get(hass).async_get("sensor.temp_c1") is not None
     assert entry.subentries[HK1].title == "Heizkörper 1"
@@ -124,8 +124,8 @@ async def test_hinzufuegen_umbenennen_und_rueckgaengig(hass: HomeAssistant, baus
     z = await _senden(ws, 4, type="baustelle/geraet_hinzufuegen_rueckgaengig", rueck=r["rueck"])
     await hass.async_block_till_done()
     assert z["success"] and z["result"]["ok"], z
-    assert z["result"]["getauscht"]["switch.001_02_c_plug_pol"] == "switch.shellyplugsg3_8c1a"   # für offene Entwürfe
-    assert not any(s.data.get("schalter") in ("switch.001_02_c_plug_pol", "switch.shellyplugsg3_8c1a") for s in entry.subentries.values())
+    assert z["result"]["getauscht"]["switch.p_002"] == "switch.shellyplugsg3_8c1a"   # für offene Entwürfe
+    assert not any(s.data.get("schalter") in ("switch.p_002", "switch.shellyplugsg3_8c1a") for s in entry.subentries.values())
     assert er.async_get(hass).async_get("switch.shellyplugsg3_8c1a") is not None   # Entity-ID wieder wie vorher
     assert dr.async_get(hass).async_get(dev).name_by_user is None
     assert entry.runtime_data.e["bereiche"][C1].get("primaer") is None
@@ -145,7 +145,7 @@ async def test_hinzufuegen_freier_name_fuehler_ohne_inventar(hass: HomeAssistant
     await hass.async_block_till_done()
     assert a["success"] and a["result"]["frei"] == "Radiator Polier", a
     assert dr.async_get(hass).async_get(plug).name_by_user == "Radiator Polier"   # Gerätename frei
-    assert er.async_get(hass).async_get("switch.001_02_c_plug_pol") is not None   # Entity-ID nach Schema
+    assert er.async_get(hass).async_get("switch.p_002") is not None   # Entity-ID nach Schema
     # Container 2 steht nicht im Inventar: eingehängt wird trotzdem, die Namen bleiben
     f = await _senden(ws, 3, type="baustelle/geraet_hinzufuegen", entry_id=entry.entry_id, bereich_id=C2, device_id=ht, typ="fuehler")
     await hass.async_block_till_done()
@@ -175,10 +175,10 @@ async def test_container_neu_eigen_fremd_schacht(hass: HomeAssistant, baustelle_
     entry = baustelle_register
     ws = await hass_ws_client(hass)
     v = await _senden(ws, 1, type="baustelle/container_vorschau", entry_id=entry.entry_id, art="MAN")
-    assert v["success"] and v["result"]["inventar"] == "001_C_MAN" and v["result"]["geraete"] == "001-01_C_PLUG_MAN"
+    assert v["success"] and v["result"]["inventar"] == "C-001" and v["result"]["geraete"] == "P-/T-/K-NNN"
     n = await _senden(ws, 2, type="baustelle/container_neu", entry_id=entry.entry_id, art="MAN", name="Mannschaft 2")
     await hass.async_block_till_done()
-    assert n["success"] and n["result"]["inventar"] == "001_C_MAN", n
+    assert n["success"] and n["result"]["inventar"] == "C-001", n
     bid = n["result"]["bereich_id"]
     assert entry.subentries[bid].title == "Mannschaft 2" and bid in entry.runtime_data.bereiche
     belegt = await _senden(ws, 3, type="baustelle/container_vorschau", entry_id=entry.entry_id, art="MAN", nr=1)
@@ -189,7 +189,7 @@ async def test_container_neu_eigen_fremd_schacht(hass: HomeAssistant, baustelle_
     assert not gleich["success"] and "Namen" in gleich["error"]["message"]
     struktur = (await _senden(ws, 6, type="baustelle/struktur"))["result"]
     b = next(x for x in struktur[0]["bereiche"] if x["id"] == bid)
-    assert b["namen"]["container"] == "001_C_MAN"   # verknüpft: kein „Nicht im Inventar“
+    assert b["namen"]["container"] == "C-001"   # verknüpft: kein „Nicht im Inventar“
 
     # fremd: Firma ohne Kürzel bekommt es mit; Verbrauch gehört der Firma
     f = await _senden(ws, 7, type="baustelle/liste", entry_id=entry.entry_id, liste="firmen", aktion="speichern", eintrag={"name": "Strabag AG"})
@@ -199,11 +199,11 @@ async def test_container_neu_eigen_fremd_schacht(hass: HomeAssistant, baustelle_
     ohne = await _senden(ws, 8, type="baustelle/container_vorschau", entry_id=entry.entry_id, art="MAN", eigen=False, firma_id=fid)
     assert ohne["result"].get("fehler"), ohne
     fv = await _senden(ws, 9, type="baustelle/container_vorschau", entry_id=entry.entry_id, art="MAN", eigen=False, firma_id=fid, kuerzel="stra")
-    assert fv["result"]["inventar"] == "STRA-01_C_MAN"
+    assert fv["result"]["inventar"] == "C-STRA-01"
     fn = await _senden(ws, 10, type="baustelle/container_neu", entry_id=entry.entry_id, art="MAN", eigen=False, firma_id=fid,
                        kuerzel="stra", name="Strabag Mannschaft")
     await hass.async_block_till_done()
-    assert fn["success"] and fn["result"]["inventar"] == "STRA-01_C_MAN", fn
+    assert fn["success"] and fn["result"]["inventar"] == "C-STRA-01", fn
     assert {"bereich": fn["result"]["bereich_id"], "firma": fid} .items() <= next(
         z for z in entry.runtime_data.e["zuordnung"] if z["bereich"] == fn["result"]["bereich_id"]).items()
 
@@ -278,11 +278,11 @@ async def test_konflikt_vor_dem_schreiben(hass: HomeAssistant, baustelle_registe
     """Gutachten 0.8.192: ist die neue Entity-ID schon vergeben, wird nichts geschrieben – außer mit „Namen lassen“."""
     entry = baustelle_register
     dev = _neues_geraet(hass)
-    er.async_get(hass).async_get_or_create("switch", "demo", "belegt", suggested_object_id="001_02_c_plug_pol")
+    er.async_get(hass).async_get_or_create("switch", "demo", "belegt", suggested_object_id="p_002")
     ws = await hass_ws_client(hass)
     await _inventar(ws, entry, 1)
     v = (await _senden(ws, 2, type="baustelle/geraet_vorschau", entry_id=entry.entry_id, bereich_id=C1, device_id=dev, typ="konvektor"))["result"]
-    assert v["konflikte"] == {"switch.shellyplugsg3_8c1a": "switch.001_02_c_plug_pol"}
+    assert v["konflikte"] == {"switch.shellyplugsg3_8c1a": "switch.p_002"}
     a = await _senden(ws, 3, type="baustelle/geraet_hinzufuegen", entry_id=entry.entry_id, bereich_id=C1, device_id=dev, typ="konvektor")
     assert not a["success"] and "schon vergeben" in a["error"]["message"], a
     assert not any(s.data.get("schalter") == "switch.shellyplugsg3_8c1a" for s in entry.subentries.values())
@@ -421,7 +421,7 @@ async def test_zweiter_kanal_im_inventar(hass: HomeAssistant, baustelle_register
                       schalter="switch.shelly2pm_kanal_1", typ="konvektor")
     await hass.async_block_till_done()
     assert a["success"] and a["result"]["umbenannt"]["status"] == "ausgefuehrt", a
-    k1 = next(s for s in entry.subentries.values() if s.data.get("schalter") == "switch.001_02_c_plug_pol")
+    k1 = next(s for s in entry.subentries.values() if s.data.get("schalter") == "switch.p_002")
     name = dr.async_get(hass).async_get(dev).name_by_user
     v = (await _senden(ws, 3, type="baustelle/geraet_vorschau", entry_id=entry.entry_id, bereich_id=C1, device_id=dev,
                        schalter="switch.shelly2pm_kanal_2", typ="konvektor"))["result"]
@@ -486,7 +486,7 @@ async def test_rueckgaengig_ohne_datenbank_nimmt_nichts_zurueck(hass: HomeAssist
     monkeypatch.setattr(type(db), "bereit", property(lambda _s: False))
     nein = await _senden(ws, 3, type="baustelle/geraet_hinzufuegen_rueckgaengig", rueck=a["result"]["rueck"])
     assert not nein["success"] and nein["error"]["code"] == "db_fehlt", nein
-    assert dr.async_get(hass).async_get(dev).name_by_user == "001-02_C_PLUG_POL"   # nichts angefasst
+    assert dr.async_get(hass).async_get(dev).name_by_user == "P-002"   # nichts angefasst
     monkeypatch.undo()
     _zustaende_umziehen(hass)
     z = await _senden(ws, 4, type="baustelle/geraet_hinzufuegen_rueckgaengig", rueck=a["result"]["rueck"])
@@ -515,7 +515,7 @@ async def test_nachholen_nach_assistent_nur_das_neue_geraet(hass: HomeAssistant,
     n = await _senden(ws, 3, type="baustelle/inventar_umbenennen", container_id=cid)
     await hass.async_block_till_done()
     assert n["success"] and n["result"]["nachgeholt"], n
-    assert dr.async_get(hass).async_get(dev).name_by_user == "001-02_C_PLUG_POL"
+    assert dr.async_get(hass).async_get(dev).name_by_user == "P-002"
     assert er.async_get(hass).async_get("switch.hk1") is not None and er.async_get(hass).async_get("sensor.temp_c1") is not None
     assert entry.subentries[HK1].title == "Heizkörper 1"
 

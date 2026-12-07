@@ -1,10 +1,12 @@
 """Container-Inventar: Kürzel, Namen, Entity-IDs, Labels, Nummern (BSM-031.03, docs/bauplan-inventar.md §3–§5) – ohne
 Home-Assistant-Code.
 
-Schema (Herbert 05./08.10.2026, Kürzel deutsch): Container `NNN_C_<Art>` (eigen, Nummer für die ganze Firma) bzw.
-`<FIRMA>-NN_C_<Art>` (fremd, Nummer je Baustelle und Firma); Geräte nach ihrem Container `NNN-GG_C_<Typ>_<Art>`,
-Heizkörper zusätzlich `_<Konvektor|Radiator><Nr>`; Fühler, Tür, Fenster am Container `NNN_C_<Typ>_<Art>` (ab dem zweiten
-mit `_2` …); Messwerte `<Gerätename>_<Endung>`. Entity-IDs: Name klein, `-` → `_`. Labels deutsch.
+Schema (Etappe L, docs/bauplan-einsatz.md §3, Herbert 06./07.12.2026): Name = Inventarnummer, für immer, ohne Container,
+Rolle oder Baustelle. Container `C-NNN` (eigen, Nummer für die ganze Firma) bzw. `C-<FIRMA>-NN` (fremd, je Baustelle und
+Firma); Geräte nach ihrer eigenen Nummer, je Buchstabe eine Folge für die ganze Firma: Plug `P-NNN` (auch Pumpen-Plugs),
+Fühler `T-NNN`, Tür-/Fensterkontakt `K-NNN`, Heizkörper `H-NNN` und Bautrockner `B-NNN` (eigener Inventar-Eintrag je
+Verbraucher am Plug, wandert unabhängig vom Plug); Messwerte `<Nummer>_<Endung>` (`sensor.p_017_energie`). Entity-IDs:
+Name klein, `-` → `_`. Labels deutsch. Wo ein Gerät steckt und wofür, steht im Einsatz, nicht im Namen.
 """
 
 from __future__ import annotations
@@ -65,32 +67,100 @@ def praefix(*, nr: int | None = None, firma: str | None = None, fremd_nr: int | 
     return f"{nr:03d}"
 
 
-def container_name(art: str, *, nr: int | None = None, firma: str | None = None, fremd_nr: int | None = None) -> str:
-    """`002_C_MAN` bzw. `STRA-01_C_MAN`."""
-    return f"{praefix(nr=nr, firma=firma, fremd_nr=fremd_nr)}_C_{_art(art)}"
+def container_name(art: str | None = None, *, nr: int | None = None, firma: str | None = None,
+                   fremd_nr: int | None = None) -> str:
+    """`C-002` bzw. `C-STRA-01` – die Art (Rolle) steht im Einsatz, nicht im Namen; angegeben wird sie nur geprüft."""
+    if art is not None:
+        _art(art)
+    return f"C-{praefix(nr=nr, firma=firma, fremd_nr=fremd_nr)}"
 
 
-def geraet_name(praefix_: str, art: str, typ: str, gg: int | None = None, *, heiztyp: str | None = None,
-                heiz_nr: int = 1, nr: int = 1) -> str:
-    """Name eines Geräts im Container `praefix_` (aus `praefix`).
+# Inventarnummer der Geräte: je Buchstabe eine Folge für die ganze Firma (§3); DOOR und FEN teilen sich K, Pumpen-Plugs
+# (PUMP) zählen als Plug
+BUCHSTABE: dict[str, str] = {"PLUG": "P", "PUMP": "P", "TEMP": "T", "DOOR": "K", "FEN": "K", "HZ": "H", "BTR": "B"}
+VERBRAUCHER: dict[str, str] = {"heizkoerper": "HZ", "bautrockner": "BTR"}   # Rolle am Plug → eigener Inventar-Eintrag
+VERBRAUCHER_DB: dict[str, str] = {"heizung": "HZ", "trockner": "BTR"}   # dieselben Rollen, wie die Datenbank sie führt
 
-    PLUG/PUMP/BTR: `002-01_C_PLUG_MAN`; HZ: `002-01_C_HZ_MAN_Konvektor01` (GG des schaltenden Plugs); TEMP/DOOR/FEN am
-    Container ohne GG: `002_C_TEMP_MAN`, ab dem zweiten `002_C_DOOR_MAN_2`."""
-    _art(art)
-    if typ not in GERAETE:
+
+def geraet_name(typ: str, nr: int | None) -> str:
+    """`P-017`, `T-008`, `K-005`, `H-031`, `B-002` aus Gerätetyp und Inventarnummer."""
+    if typ not in BUCHSTABE:
         raise InventarFehler(f"unbekannter Gerätetyp {typ!r}")
-    if typ in AM_CONTAINER:
-        return f"{praefix_}_C_{typ}_{art}" + (f"_{nr}" if nr > 1 else "")
-    if not gg or gg < 1:
-        raise InventarFehler(f"{typ} braucht eine Gerätenummer im Container")
-    name = f"{praefix_}-{gg:02d}_C_{typ}_{art}"
-    if typ == "HZ":
-        name += f"_{HEIZTYPEN.get((heiztyp or '').lower(), 'Konvektor')}{heiz_nr:02d}"
-    return name
+    if not nr or nr < 1:
+        raise InventarFehler(f"{GERAETE[typ]} braucht eine Inventarnummer")
+    return f"{BUCHSTABE[typ]}-{nr:03d}"
+
+
+def nummern_nachtragen(ausruestung: Iterable[Mapping[str, Any]]) -> dict[str, int]:
+    """Ausrüstung ohne Inventarnummer bekommt die nächste ihres Buchstabens, in der Reihenfolge der Anlage (§7.2): {id: nr}.
+    Vergebene Nummern bleiben; es wird nie eine Lücke gefüllt (`naechste`)."""
+    liste = [a for a in ausruestung if a.get("typ") in BUCHSTABE]
+    hoechste: dict[str, int] = {}
+    for a in liste:
+        if a.get("nr"):
+            b = BUCHSTABE[a["typ"]]
+            hoechste[b] = max(hoechste.get(b, 0), int(a["nr"]))
+    aus: dict[str, int] = {}
+    for a in sorted((a for a in liste if not a.get("nr")), key=lambda a: (str(a.get("angelegt") or ""), str(a["id"]))):
+        b = BUCHSTABE[a["typ"]]
+        hoechste[b] = hoechste.get(b, 0) + 1
+        aus[a["id"]] = hoechste[b]
+    return aus
+
+
+VERBRAUCHER_MODELL: dict[str, str] = {"konvektor": "Konvektor", "oelradiator": "Ölradiator"}   # Bauart → Modell (HZ)
+
+
+def nummern_aus(roh: Mapping[str, Any]) -> dict[str, Any]:
+    """Inventarnummern aus `db/inventar.lesen` für die Vorschau: `kennung` {Kennung des HA-Geräts: nr}, `plug` und
+    `verbraucher` {Unter-Eintrag: nr} aus den laufenden Einsätzen, `frei` {Buchstabe: nächste Nummer}. Ein Gerät ohne
+    Eintrag hat keine Nummer – nie einen Platzhalter (Etappe L2)."""
+    ausr = {a["id"]: a for a in roh.get("ausruestung") or []}
+    plug: dict[str, int] = {}
+    verbraucher: dict[str, int] = {}
+    for e in roh.get("ausruestung_einsaetze") or []:
+        if e.get("bis") or not e.get("geraet_id") or (a := ausr.get(e["ausruestung_id"])) is None or not a.get("nr"):
+            continue
+        if a["typ"] in ("PLUG", "PUMP"):
+            plug.setdefault(e["geraet_id"], a["nr"])
+        elif a["typ"] in VERBRAUCHER.values():
+            verbraucher.setdefault(e["geraet_id"], a["nr"])
+    return {"kennung": {a["kennung"]: a["nr"] for a in ausr.values() if a.get("kennung") and a.get("nr")},
+            "plug": plug, "verbraucher": verbraucher,
+            "frei": {b: naechste(a.get("nr") for a in ausr.values() if BUCHSTABE.get(a.get("typ") or "") == b)
+                     for b in sorted(set(BUCHSTABE.values()))}}
+
+
+def verbraucher_plan(geraete: Iterable[Mapping[str, Any]], offen: Iterable[Mapping[str, Any]],
+                     frueher: Mapping[tuple[str, str], str]) -> list[dict[str, Any]]:
+    """Welche Heizgeräte (Rolle in der Datenbank `heizung`/`trockner`) einen Einsatz ihres Heizkörpers bzw. Bautrockners
+    brauchen (Etappe L2): eines mit laufendem Plug-Einsatz und ohne laufenden Verbraucher-Einsatz. Gab es für dieses Gerät
+    schon einen Eintrag (`frueher` {(geraet_id, typ): ausruestung_id}, z. B. nach einem Umzug), bekommt er den neuen
+    Einsatz und behält seine Nummer; sonst entsteht ein neuer. `offen`: laufende Einsätze mit `typ`, `geraet_id`,
+    `container_id`, `von`. Ergebnis je Gerät: `geraet_id`, `typ`, `ausruestung_id` (None = neu), `container_id`, `von`,
+    `modell`, `angelegt`."""
+    offen = list(offen)
+    plug_von = {e["geraet_id"]: e for e in offen if e.get("geraet_id") and e.get("typ") in ("PLUG", "PUMP")}
+    da = {(e["geraet_id"], e["typ"]) for e in offen if e.get("geraet_id") and e.get("typ") in VERBRAUCHER.values()}
+    aus = []
+    for g in geraete:
+        vtyp = VERBRAUCHER_DB.get(g.get("rolle") or "")
+        if vtyp is None or (plug := plug_von.get(g["id"])) is None or (g["id"], vtyp) in da:
+            continue
+        aus.append({"geraet_id": g["id"], "typ": vtyp, "ausruestung_id": frueher.get((g["id"], vtyp)),
+                    "container_id": plug["container_id"], "von": plug["von"], "angelegt": g.get("angelegt"),
+                    "modell": VERBRAUCHER_MODELL.get(g.get("typ") or "") if vtyp == "HZ" else None})
+    return aus
+
+
+def naechste_nummer(typ: str, ausruestung: Iterable[Mapping[str, Any]]) -> int:
+    """Nächste freie Inventarnummer für `typ` (dessen Buchstabe) – fürs Anlegen und als Platzhalter in der Vorschau."""
+    b = BUCHSTABE[typ]
+    return naechste(a.get("nr") for a in ausruestung if BUCHSTABE.get(a.get("typ") or "") == b)
 
 
 def messwert_name(geraet: str, endung: str) -> str:
-    """`<Gerätename>_<Endung>`, z. B. `002_C_TEMP_MAN_Temperatur`."""
+    """`<Gerätename>_<Endung>`, z. B. `T-008_Temperatur` (Entity-ID `sensor.t_008_temperatur`)."""
     return f"{geraet}_{endung}"
 
 
@@ -145,7 +215,6 @@ def aufbereiten(roh: Mapping[str, Any]) -> dict[str, Any]:
     `db/inventar.lesen`. Die Seite rechnet nichts davon nach."""
     einsaetze: list[dict[str, Any]] = list(roh.get("einsaetze") or [])
     a_einsaetze: list[dict[str, Any]] = list(roh.get("ausruestung_einsaetze") or [])
-    heiztyp = {g["id"]: g.get("typ") for g in roh.get("geraete") or []}
     firmen_namen = {f.get("kuerzel"): f["name"] for f in roh.get("firmen") or [] if f.get("kuerzel")}
     ausruestung = {a["id"]: a for a in roh.get("ausruestung") or []}
     container_aus: list[dict[str, Any]] = []
@@ -153,24 +222,21 @@ def aufbereiten(roh: Mapping[str, Any]) -> dict[str, Any]:
     for c in roh.get("container") or []:
         fremd = bool(c.get("firma_kuerzel"))
         try:
-            p = praefix(nr=c.get("nr"), firma=c.get("firma_kuerzel"), fremd_nr=c.get("fremd_nr"))
-            name = container_name(c["art"], nr=c.get("nr"), firma=c.get("firma_kuerzel"), fremd_nr=c.get("fremd_nr"))
+            name = container_name(nr=c.get("nr"), firma=c.get("firma_kuerzel"), fremd_nr=c.get("fremd_nr"))
         except InventarFehler:
-            p, name = "", c["id"]
+            name = c["id"]
         geraete: list[dict[str, Any]] = []
-        zaehler: dict[str, int] = {}
         for e in a_einsaetze:
             if e.get("container_id") != c["id"] or e.get("bis") or (a := ausruestung.get(e["ausruestung_id"])) is None:
                 continue
             belegt.add(a["id"])
             typ = a["typ"]
-            zaehler[typ] = zaehler.get(typ, 0) + 1
             try:
-                gname = geraet_name(p, c["art"], typ, e.get("gg"), heiztyp=heiztyp.get(e.get("geraet_id") or ""),
-                                    nr=zaehler[typ]) if p else None
+                gname: str | None = geraet_name(typ, a.get("nr"))
             except InventarFehler:
                 gname = None
-            geraete.append({"id": a["id"], "typ": typ, "typ_label": GERAETE.get(typ, typ), "name": gname, "gg": e.get("gg"),
+            geraete.append({"id": a["id"], "typ": typ, "typ_label": GERAETE.get(typ, typ), "name": gname, "nr": a.get("nr"),
+                            "gg": e.get("gg"),
                             "status": a.get("status"), "modell": a.get("modell"), "geraet_id": e.get("geraet_id"), "seit": e["von"]})
         geraete.sort(key=lambda g: (g["gg"] is None, g["gg"] or 0, g["typ"]))
         container_aus.append({
@@ -183,7 +249,8 @@ def aufbereiten(roh: Mapping[str, Any]) -> dict[str, Any]:
         })
     container_aus.sort(key=lambda c: (not c["eigen"], c["nr"] or 0, c["firma_kuerzel"] or "", c["fremd_nr"] or 0))
     frei = [{"id": a["id"], "typ": a["typ"], "typ_label": GERAETE.get(a["typ"], a["typ"]), "status": a.get("status"),
-             "modell": a.get("modell")} for a in ausruestung.values() if a["id"] not in belegt]
+             "modell": a.get("modell"), "nr": a.get("nr"), "name": _name_oder_none(a["typ"], a.get("nr"))}
+            for a in ausruestung.values() if a["id"] not in belegt]
     return {
         "container": container_aus,
         "ausruestung_frei": sorted(frei, key=lambda a: (a["typ"], a["id"])),
@@ -192,6 +259,13 @@ def aufbereiten(roh: Mapping[str, Any]) -> dict[str, Any]:
         "arten": CONTAINER_ARTEN, "geraete": GERAETE,
         "naechste_nr": naechste(c.get("nr") for c in roh.get("container") or []),
     }
+
+
+def _name_oder_none(typ: str, nr: int | None) -> str | None:
+    try:
+        return geraet_name(typ, nr)
+    except InventarFehler:
+        return None
 
 
 # ---------------------------------------------------------------------- Vorschau der Umbenennung (BSM-031.06a, §6)
@@ -237,15 +311,20 @@ def _labels(ref: str, soll: list[str], ist: Iterable[str]) -> list[dict[str, Any
 def vorschau(eingabe: Mapping[str, Any], belegt: Iterable[str] = ()) -> dict[str, Any]:
     """Schritte alt → neu für einen Container (Bauplan Inventar §6) – rechnet nur, ändert nichts.
 
-    `eingabe`: `art`, `praefix` (aus `praefix`), `firma` (Name, nur fremd), `plugs` [{`gg`, `geraet_id` (Unter-Eintrag),
-    `name`, `rolle`, `typ`, `geraet` {id, name}, `schalter` {entity_id, name}, `entitaeten` [{entity_id, name, klasse}],
-    `plug_name`, `bthome` [{nr, name, neu}], `labels`}], `sensoren` [{`typ` TEMP/DOOR/FEN, `geraet`, `entitaeten`,
-    `labels`}]. `belegt`: alle Entity-IDs in HA (für Konflikte).
+    `eingabe`: `art`, `praefix` (aus `praefix`), `firma` (Name, nur fremd), `plugs` [{`nr` (Inventarnummer des Plugs),
+    `verbraucher_nr` (Heizkörper/Bautrockner, Etappe L), `gg`, `geraet_id` (Unter-Eintrag), `name`, `rolle`, `typ`,
+    `geraet` {id, name}, `schalter` {entity_id, name}, `entitaeten` [{entity_id, name, klasse}], `plug_name`, `bthome`
+    [{nr, name, neu}], `labels`}], `sensoren` [{`typ` TEMP/DOOR/FEN, `nr`, `geraet`, `entitaeten`, `labels`}]. Ein Gerät
+    ohne Inventarnummer (noch nicht im Inventar) bleibt, wie es ist – nie nach einem Platzhalter benennen; der Abgleich
+    trägt es nach. `belegt`: alle Entity-IDs in HA.
     Ergebnis: `schritte` (je mit `gruppe`), `konflikte` {alt: neu}, `zaehler` {aendern, neu, gleich, konflikt}."""
-    art, p, firma = eingabe["art"], eingabe["praefix"], eingabe.get("firma")
+    art, firma = eingabe["art"], eingabe.get("firma")
     schritte: list[dict[str, Any]] = []
-    for pl in sorted(eingabe.get("plugs") or [], key=lambda x: x.get("gg") or 0):
-        gruppe = geraet_name(p, art, "PLUG", pl["gg"])
+    kanaele: dict[int, int] = {}
+    for pl in sorted((x for x in eingabe.get("plugs") or [] if x.get("nr")), key=lambda x: (x["nr"], x.get("gg") or 0)):
+        # Mehrkanal-Shelly (2PM): ein Gerät, eine Nummer – der zweite Kanal heißt `P-017-2` (eindeutige Entity-IDs)
+        kanaele[pl["nr"]] = kanaele.get(pl["nr"], 0) + 1
+        gruppe = geraet_name("PLUG", pl["nr"]) + (f"-{kanaele[pl['nr']]}" if kanaele[pl["nr"]] > 1 else "")
         teil: list[dict[str, Any]] = []
         if pl.get("geraet"):
             teil.append(_schritt("geraet", pl["geraet"]["id"], "HA-Gerät", pl["geraet"].get("name"), gruppe))
@@ -255,17 +334,14 @@ def vorschau(eingabe: Mapping[str, Any], belegt: Iterable[str] = ()) -> dict[str
         teil += _messwerte(gruppe, pl.get("entitaeten") or [])
         if pl.get("plug_name") is not None:
             teil.append(_schritt("plug", pl["geraet_id"], "Plug-Name", pl.get("plug_name"), gruppe))
-        if pl.get("rolle") in ("heizkoerper", "bautrockner"):
-            typ = "BTR" if pl.get("rolle") == "bautrockner" else "HZ"
-            teil.append(_schritt("unter_eintrag", pl["geraet_id"], "Heizkörper (Integration)", pl.get("name"),
-                                 geraet_name(p, art, typ, pl["gg"], heiztyp=pl.get("typ"))))
+        if (vtyp := VERBRAUCHER.get(pl.get("rolle") or "")) is not None and pl.get("verbraucher_nr"):
+            teil.append(_schritt("unter_eintrag", pl["geraet_id"], f"{GERAETE[vtyp]} (Integration)", pl.get("name"),
+                                 geraet_name(vtyp, pl["verbraucher_nr"])))
         for k in pl.get("bthome") or []:
             teil.append(_schritt("bthome", f'{pl["geraet_id"]}:{k["nr"]}', "BTHome-Kopplung", k.get("name"), k.get("neu")))
         schritte += [{**s, "gruppe": gruppe} for s in teil]
-    anzahl: dict[str, int] = {}
-    for se in eingabe.get("sensoren") or []:
-        anzahl[se["typ"]] = anzahl.get(se["typ"], 0) + 1
-        gruppe = geraet_name(p, art, se["typ"], nr=anzahl[se["typ"]])
+    for se in (x for x in eingabe.get("sensoren") or [] if x.get("nr")):
+        gruppe = geraet_name(se["typ"], se["nr"])
         teil = []
         if se.get("geraet"):
             teil.append(_schritt("geraet", se["geraet"]["id"], "HA-Gerät", se["geraet"].get("name"), gruppe))
@@ -318,14 +394,17 @@ def nicht_eingetragen(typ: str) -> str:
 
 def mit_zuordnung(eingabe: Mapping[str, Any], *, typ: str, geraet: Mapping[str, Any], entitaeten: list[dict[str, Any]],
                   labels_: list[str], schalter: Mapping[str, Any] | None = None, haengt: str | None = None,
-                  verdrahtet: bool = True, shelly: bool = True) -> dict[str, Any]:
+                  verdrahtet: bool = True, shelly: bool = True, nr: int | None = None,
+                  verbraucher_nr: int | None = None) -> dict[str, Any]:
     """Eingabe der Vorschau, als wäre das HA-Gerät schon zugeordnet (Zuordnen: erst die Vorschau, dann schreiben).
 
     Ein Plug bekommt die nächste Gerätenummer nach den im Inventar gespeicherten (`gg_fest`, wie `naechste`) und
     Rolle/Typ nach „Was hängt an diesem Plug?“ (`HAENGT`); Fühler, Tür und Fenster kommen ans Ende ihrer Art. Steckt
     das Gerät schon im Container oder trägt das Zuordnen den Sensor nicht am Container ein (`verdrahtet` False, Regel
     `sensor_verdrahtung`, z. B. zweiter Fühler), bleibt die Eingabe, wie sie ist. Ein Schalter, der kein Shelly ist
-    (`shelly` False, Herberts Entscheidung B 23.11.2026), hat keinen Namen im Gerät selbst – der Schritt „Plug-Name“ entfällt."""
+    (`shelly` False, Herberts Entscheidung B 23.11.2026), hat keinen Namen im Gerät selbst – der Schritt „Plug-Name“ entfällt.
+    `nr`: Inventarnummer des Geräts (seine, wenn es schon im Inventar ist, sonst die nächste freie); `verbraucher_nr`:
+    Nummer des Heizkörpers bzw. Bautrockners am Plug (Etappe L2)."""
     aus = {**eingabe, "plugs": list(eingabe.get("plugs") or []), "sensoren": list(eingabe.get("sensoren") or [])}
     gid = geraet.get("id")
     if any((x.get("geraet") or {}).get("id") == gid for x in aus["plugs"] + aus["sensoren"]):
@@ -337,13 +416,14 @@ def mit_zuordnung(eingabe: Mapping[str, Any], *, typ: str, geraet: Mapping[str, 
         lose = [x for x in aus["plugs"] if not x.get("gg_fest", True)]
         aus["plugs"] = [x for x in aus["plugs"] if x.get("gg_fest", True)] + [{**x, "gg": gg + i} for i, x in enumerate(lose, 1)]
         aus["plugs"].append({
+            "nr": nr, "verbraucher_nr": verbraucher_nr if VERBRAUCHER.get(rolle) else None,
             "gg": gg, "gg_fest": True, "geraet_id": NEU_ZUGEORDNET, "name": geraet.get("name"),
             "rolle": rolle, "typ": heiztyp, "geraet": dict(geraet), "schalter": dict(schalter or {}),
             "entitaeten": [e for e in entitaeten if e.get("klasse") in ("power", "energy")],
             "plug_name": geraet.get("original") if shelly else None, "labels": list(labels_)})
     elif typ in AM_CONTAINER:
         if verdrahtet:
-            aus["sensoren"].append({"typ": typ, "geraet": dict(geraet), "entitaeten": list(entitaeten), "labels": list(labels_)})
+            aus["sensoren"].append({"typ": typ, "nr": nr, "geraet": dict(geraet), "entitaeten": list(entitaeten), "labels": list(labels_)})
     else:
         raise InventarFehler(f"Gerätetyp {typ} lässt sich nicht zuordnen")
     return aus
@@ -611,14 +691,21 @@ def _teil(v: Mapping[str, Any], schritte: list[dict[str, Any]]) -> dict[str, Any
 
 
 def nachholen_auswahl(v: Mapping[str, Any], letzte: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
-    """Nachholen einer Umbenennung, die nur eine Auswahl war (Assistent, Entscheidung A; Gutachten 0.8.194): nur die
-    Schritte, die in ihr stehen (gleiches Ziel und gleiche Referenz) – nicht der ganze Container. War die Umbenennung
-    keine Auswahl (kein Schritt mit `auswahl`), bleibt die Vorschau, wie sie ist."""
-    alt = list(letzte)
-    if not any(s.get("auswahl") for s in alt):
-        return dict(v)
-    schluessel = {(s["ziel"], s["ref"]) for s in alt}
-    return {**v, **_teil(v, [dict(s) for s in v.get("schritte") or [] if (s["ziel"], s["ref"]) in schluessel])}
+    """Nachholen (§6.5): nur die Schritte der letzten Umbenennung, die noch nicht erledigt sind (gleiches Ziel und gleiche
+    Referenz), mit deren Zielnamen – nicht der ganze Container (Assistent: nur seine Auswahl, Gutachten 0.8.194). So holt
+    eine Umbenennung, die vor dem Wechsel auf die Inventarnummern (Etappe L2) halb fertig blieb, ihre alten Namen nach;
+    die neuen kommen mit der nächsten Umbenennung."""
+    offen = {(s["ziel"], s["ref"]): s for s in letzte if s.get("ergebnis") not in ERGEBNIS_ERLEDIGT}
+    schritte = []
+    for s in v.get("schritte") or []:
+        if (alt := offen.get((s["ziel"], s["ref"]))) is None:
+            continue
+        neu = alt.get("neu")
+        zustand = s["zustand"] if neu == s.get("neu") else ("gleich" if s.get("alt") == neu else "aendern")
+        schritte.append({**s, "neu": neu, "zustand": zustand})
+    teil = _teil(v, schritte)
+    teil["konflikte"] = {a: n for a, n in teil["konflikte"].items() if any(x["alt"] == a and x["neu"] == n for x in schritte)}
+    return {**v, **teil}
 
 
 def kandidat_reihenfolge(k: Mapping[str, Any]) -> tuple[Any, ...]:
@@ -676,8 +763,9 @@ def container_vorschau(*, schacht: bool, eigen: bool, art: str | None, nr: int |
         grund = None
         p = praefix(firma=kuerzel, fremd_nr=nummer)
     breite = 3 if eigen else 2
-    return {"im_inventar": True, "inventar": f"{p}_C_{art_}", "nummer": nummer, "naechste": naechste_,
-            "nummer_text": f"{nummer:0{breite}d}", "naechste_text": f"{naechste_:0{breite}d}", "belegt": grund is not None, "grund": grund, "geraete": geraet_name(p, art_, "PLUG", 1), "hinweis": None}
+    return {"im_inventar": True, "inventar": f"C-{p}", "art": art_, "nummer": nummer, "naechste": naechste_,
+            "nummer_text": f"{nummer:0{breite}d}", "naechste_text": f"{naechste_:0{breite}d}", "belegt": grund is not None,
+            "grund": grund, "geraete": "P-/T-/K-NNN", "hinweis": None}
 
 
 # ---------- Konflikt lösen (Mockup mockups/namen-konflikt.html, abgenommen von Herbert am 24.11.2026) ----------

@@ -129,7 +129,8 @@ Inventar hängt nur in einer Richtung daran. Ziel: ein Besitzer je Eigenschaft, 
 Bauplan `docs/bauplan-einsatz.md`. Anlass: Container 004 wurde gelöscht, sein Verbrauch fehlt in Auswertung und Abrechnung.
 
 - [x] **L1** Mockup: abziehen, anmelden, umziehen, Geschichte, Rangliste/Abrechnung mit abgezogenem Container, Umstellung
-- [ ] **L2** Regeln: Namen `C-/P-/T-/K-/H-NNN`, Zeiträume und Verbrauch je Einsatz (`logik/einsatz.py`)
+- [x] **L2** (0.8.213) Regeln: Namen `C-/P-/T-/K-/H-NNN` aus der Inventarnummer, Nummern für den Bestand, Heizkörper als eigener Inventar-Eintrag (Herbert 07.12.2026); Zeiträume und Verbrauch je Einsatz mit L4
+- [ ] **L2b** Heizkörper tauschen/umstecken (Mockup `einsatz.html`, abgenommen 07.12.2026), Umstellungs-Übersicht je Container
 - [x] **L3** (0.8.209) Datenbank Aufbau 12 (Rolle je Einsatz, Statistik-IDs je Geräte-Einsatz, `ausruestung.nr`, `bereich.bis`)
 - [x] **L4** (0.8.209) Rechnung über Einsätze: Auswertung, Rangliste, Abrechnung, CSV; in HA gelöschter Container endet mit dem letzten Verbrauch (004: 30.11. 07:09)
 - [x] **L5** (0.8.211) Abläufe: Abziehen, Anmelden (Umziehen = beides); offen: Gerät tauschen/umstecken, Rolle ändern ohne Neuanlage

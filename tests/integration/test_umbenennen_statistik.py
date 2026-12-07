@@ -41,4 +41,4 @@ async def test_statistik_zieht_mit(recorder_mock, hass: HomeAssistant, freezer, 
     await async_wait_recording_done(hass)
     from homeassistant.components.recorder import get_instance   # noqa: PLC0415
     ids = {s["statistic_id"] for s in await get_instance(hass).async_add_executor_job(list_statistic_ids, hass)}
-    assert "sensor.001_01_c_plug_man_energie" in ids and "sensor.hk1_energie" not in ids
+    assert "sensor.p_001_energie" in ids and "sensor.hk1_energie" not in ids

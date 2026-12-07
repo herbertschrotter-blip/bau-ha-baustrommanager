@@ -4,7 +4,7 @@ import pytest
 
 from logik.inventar import (
     CONTAINER_ARTEN, GERAETE, InventarFehler, container_name, eigene_labels, entity_id, firmenkuerzel_pruefen,
-    geraet_name, konflikte, labels, messwert_name, naechste, praefix,
+    geraet_name, konflikte, labels, messwert_name, naechste, naechste_nummer, nummern_nachtragen, praefix,
 )
 
 
@@ -15,9 +15,10 @@ def test_kuerzeltabelle_deutsch():
 
 
 def test_container_eigen_und_fremd():
-    assert container_name("POL", nr=1) == "001_C_POL"
-    assert container_name("MAN", nr=2) == "002_C_MAN"
-    assert container_name("MAN", firma="stra", fremd_nr=1) == "STRA-01_C_MAN"
+    """Etappe L2: Name = Inventarnummer, ohne Rolle (die steht im Einsatz)."""
+    assert container_name("POL", nr=1) == "C-001"
+    assert container_name("MAN", nr=2) == "C-002" == container_name(nr=2)
+    assert container_name("MAN", firma="stra", fremd_nr=1) == "C-STRA-01"
     assert praefix(nr=12) == "012" and praefix(firma="HUBE", fremd_nr=3) == "HUBE-03"
     with pytest.raises(InventarFehler):
         container_name("FOR", nr=1)          # englisch gibt es nicht (08.10.2026)
@@ -27,22 +28,35 @@ def test_container_eigen_und_fremd():
         container_name("MAN", firma="STRA")   # fremd ohne Nummer
 
 
-def test_geraete_nach_container():
-    p = praefix(nr=2)
-    assert geraet_name(p, "MAN", "PLUG", 1) == "002-01_C_PLUG_MAN"
-    assert geraet_name(p, "MAN", "HZ", 1, heiztyp="konvektor") == "002-01_C_HZ_MAN_Konvektor01"
-    assert geraet_name(p, "MAN", "HZ", 2, heiztyp="oelradiator", heiz_nr=1) == "002-02_C_HZ_MAN_Radiator01"
-    assert geraet_name(p, "MAN", "BTR", 3) == "002-03_C_BTR_MAN"
-    assert geraet_name(p, "MAN", "TEMP") == "002_C_TEMP_MAN"
-    assert geraet_name(p, "MAN", "DOOR", nr=2) == "002_C_DOOR_MAN_2"
-    assert geraet_name(praefix(firma="STRA", fremd_nr=1), "MAN", "PLUG", 1) == "STRA-01-01_C_PLUG_MAN"
+def test_geraete_nach_eigener_nummer():
+    """Etappe L2 (bauplan-einsatz §3): je Buchstabe eine Folge; Pumpen-Plug ist ein Plug, Tür und Fenster teilen K."""
+    assert geraet_name("PLUG", 17) == "P-017" and geraet_name("PUMP", 3) == "P-003"
+    assert geraet_name("TEMP", 8) == "T-008"
+    assert geraet_name("DOOR", 5) == "K-005" and geraet_name("FEN", 6) == "K-006"
+    assert geraet_name("HZ", 31) == "H-031" and geraet_name("BTR", 2) == "B-002"
     with pytest.raises(InventarFehler):
-        geraet_name(p, "MAN", "PLUG")        # Plug ohne GG
+        geraet_name("PLUG", None)            # ohne Inventarnummer
     with pytest.raises(InventarFehler):
-        geraet_name(p, "MAN", "WIN", 1)      # unbekannter Typ
+        geraet_name("WIN", 1)                # unbekannter Typ
+
+
+def test_nummern_nachtragen_je_buchstabe_in_reihenfolge_der_anlage():
+    bestand = [{"id": "a", "typ": "PLUG", "nr": None, "angelegt": "2026-10-02"},
+               {"id": "b", "typ": "PLUG", "nr": 4, "angelegt": "2026-10-01"},
+               {"id": "c", "typ": "PUMP", "nr": None, "angelegt": "2026-10-01"},
+               {"id": "d", "typ": "DOOR", "nr": None, "angelegt": "2026-10-03"},
+               {"id": "e", "typ": "FEN", "nr": None, "angelegt": "2026-10-04"},
+               {"id": "f", "typ": "HZ", "nr": None, "angelegt": "2026-10-01"},
+               {"id": "g", "typ": "TEMP", "nr": 2, "angelegt": "2026-10-01"}]
+    assert nummern_nachtragen(bestand) == {"c": 5, "a": 6, "d": 1, "e": 2, "f": 1}   # nie eine Lücke füllen
+    assert nummern_nachtragen([{**x, "nr": x["nr"] or 9} for x in bestand]) == {}
+    assert naechste_nummer("PUMP", bestand) == 5 and naechste_nummer("FEN", bestand) == 1
 
 
 def test_messwerte_und_entity_ids():
+    assert messwert_name("T-008", "Temperatur") == "T-008_Temperatur"
+    assert entity_id("sensor", "T-008_Temperatur") == "sensor.t_008_temperatur"
+    assert entity_id("switch", "P-017") == "switch.p_017" and entity_id("sensor", "P-017_Energie") == "sensor.p_017_energie"
     assert messwert_name("002_C_TEMP_MAN", "Temperatur") == "002_C_TEMP_MAN_Temperatur"
     assert entity_id("switch", "002-01_C_PLUG_MAN") == "switch.002_01_c_plug_man"
     assert entity_id("sensor", "002_C_TEMP_MAN_Temperatur") == "sensor.002_c_temp_man_temperatur"
@@ -80,49 +94,49 @@ def test_konflikte():
 
 
 def _plug(**mehr):
-    return {"gg": 1, "geraet_id": "sub_g1", "name": "Heizung 02", "rolle": "heizkoerper", "typ": "konvektor",
+    return {"nr": 17, "verbraucher_nr": 4, "gg": 1, "geraet_id": "sub_g1", "name": "Heizung 02", "rolle": "heizkoerper", "typ": "konvektor",
             "geraet": {"id": "dev1", "name": "Heizung 02"}, "schalter": {"entity_id": "switch.mannschaft_k", "name": "Heizung 02"},
             "entitaeten": [{"entity_id": "sensor.mannschaft_k_leistung", "name": "Heizung 02 Leistung", "klasse": "power"},
                            {"entity_id": "sensor.mannschaft_k_energie", "name": "Heizung 02 Energie", "klasse": "energy"},
                            {"entity_id": "sensor.mannschaft_k_rssi", "name": "RSSI", "klasse": "signal_strength"}],
-            "plug_name": "heizung-02", "bthome": [{"nr": 200, "name": "BLU_1A2B", "neu": "002_C_TEMP_MAN"}],
+            "plug_name": "heizung-02", "bthome": [{"nr": 200, "name": "BLU_1A2B", "neu": "T-008"}],
             "labels": ["Container"], **mehr}
 
 
 def test_vorschau_plug_und_sensor():
     from logik.inventar import vorschau
     eingabe = {"art": "MAN", "praefix": praefix(nr=2), "plugs": [_plug()], "sensoren": [{
-        "typ": "TEMP", "geraet": {"id": "dev2", "name": "BLU H&T"},
+        "typ": "TEMP", "nr": 8, "geraet": {"id": "dev2", "name": "BLU H&T"},
         "entitaeten": [{"entity_id": "sensor.blu_temperatur", "name": "Temperatur", "klasse": "temperature"},
                        {"entity_id": "sensor.blu_batterie", "name": "Batterie", "klasse": "battery"}], "labels": []}]}
     v = vorschau(eingabe, belegt={"switch.mannschaft_k", "sensor.mannschaft_k_leistung"})
     neu = {(s["was"], s["alt"]): s["neu"] for s in v["schritte"]}
-    assert neu[("HA-Gerät", "Heizung 02")] == "002-01_C_PLUG_MAN"
-    assert neu[("Entity-ID", "switch.mannschaft_k")] == "switch.002_01_c_plug_man"
-    assert neu[("Entity-ID", "sensor.mannschaft_k_leistung")] == "sensor.002_01_c_plug_man_leistung"
-    assert neu[("Heizkörper (Integration)", "Heizung 02")] == "002-01_C_HZ_MAN_Konvektor01"
-    assert neu[("Plug-Name", "heizung-02")] == "002-01_C_PLUG_MAN"
-    assert neu[("BTHome-Kopplung", "BLU_1A2B")] == "002_C_TEMP_MAN"
-    assert neu[("Entity-ID", "sensor.blu_temperatur")] == "sensor.002_c_temp_man_temperatur"
-    assert neu[("HA-Gerät", "BLU H&T")] == "002_C_TEMP_MAN"
+    assert neu[("HA-Gerät", "Heizung 02")] == "P-017"
+    assert neu[("Entity-ID", "switch.mannschaft_k")] == "switch.p_017"
+    assert neu[("Entity-ID", "sensor.mannschaft_k_leistung")] == "sensor.p_017_leistung"
+    assert neu[("Entity-ID", "sensor.mannschaft_k_energie")] == "sensor.p_017_energie"
+    assert neu[("Heizkörper (Integration)", "Heizung 02")] == "H-004"   # eigene Nummer des Heizkörpers (07.12.2026)
+    assert neu[("Plug-Name", "heizung-02")] == "P-017"
+    assert neu[("BTHome-Kopplung", "BLU_1A2B")] == "T-008"
+    assert neu[("Entity-ID", "sensor.blu_temperatur")] == "sensor.t_008_temperatur"
+    assert neu[("HA-Gerät", "BLU H&T")] == "T-008"
     assert not any(s["alt"] == "sensor.mannschaft_k_rssi" for s in v["schritte"])   # unbekannte Messwerte bleiben
     assert sorted(s["neu"] for s in v["schritte"] if s["ziel"] == "label") == \
         ["Container", "Mannschaft", "Mannschaft", "Shelly H&Temp Sensor", "Shelly Plug"]
     assert v["konflikte"] == {} and v["zaehler"]["konflikt"] == 0
-    assert {s["gruppe"] for s in v["schritte"]} == {"002-01_C_PLUG_MAN", "002_C_TEMP_MAN"}
+    assert {s["gruppe"] for s in v["schritte"]} == {"P-017", "T-008"}
 
 
 def test_vorschau_schon_nach_schema_und_konflikt():
     from logik.inventar import vorschau
-    fertig = _plug(geraet={"id": "dev1", "name": "002-01_C_PLUG_MAN"},
-                   schalter={"entity_id": "switch.002_01_c_plug_man", "name": "002-01_C_PLUG_MAN"}, entitaeten=[], bthome=[],
-                   plug_name="002-01_C_PLUG_MAN", name="002-01_C_HZ_MAN_Konvektor01",
-                   labels=["Container", "Mannschaft", "Shelly Plug"])
-    v = vorschau({"art": "MAN", "praefix": "002", "plugs": [fertig]}, belegt={"switch.002_01_c_plug_man"})
+    fertig = _plug(geraet={"id": "dev1", "name": "P-017"},
+                   schalter={"entity_id": "switch.p_017", "name": "P-017"}, entitaeten=[], bthome=[],
+                   plug_name="P-017", name="H-004", labels=["Container", "Mannschaft", "Shelly Plug"])
+    v = vorschau({"art": "MAN", "praefix": "002", "plugs": [fertig]}, belegt={"switch.p_017"})
     assert v["zaehler"]["aendern"] == 0 and v["zaehler"]["neu"] == 0
     fremd = vorschau({"art": "MAN", "praefix": "002", "plugs": [_plug(entitaeten=[], bthome=[])]},
-                     belegt={"switch.mannschaft_k", "switch.002_01_c_plug_man"})   # Ziel-ID gehört einer fremden Entität
-    assert fremd["konflikte"] == {"switch.mannschaft_k": "switch.002_01_c_plug_man"} and fremd["zaehler"]["konflikt"] == 1
+                     belegt={"switch.mannschaft_k", "switch.p_017"})   # Ziel-ID gehört einer fremden Entität
+    assert fremd["konflikte"] == {"switch.mannschaft_k": "switch.p_017"} and fremd["zaehler"]["konflikt"] == 1
 
 
 def test_vorschau_eigene_labels_weg_und_je_endung_ein_messwert():
@@ -134,7 +148,7 @@ def test_vorschau_eigene_labels_weg_und_je_endung_ein_messwert():
     labels = {(s["alt"], s["neu"]) for s in v["schritte"] if s["ziel"] == "label"}
     assert labels == {(None, "Mannschaft"), (None, "Shelly Plug"), ("Lager", None)}   # fremdes Label bleibt
     ids = {s["alt"]: s["neu"] for s in v["schritte"] if s["ziel"] == "entitaet_id"}
-    assert ids["sensor.k_leistung"] == "sensor.002_01_c_plug_man_leistung" and "sensor.k_leistung_2" not in ids
+    assert ids["sensor.k_leistung"] == "sensor.p_017_leistung" and "sensor.k_leistung_2" not in ids
     assert v["konflikte"] == {}
 
 
@@ -145,10 +159,10 @@ def test_ausfuehrbar_reihenfolge_und_zusammengefasst():
     arten = [p["art"] for p in plan]
     assert arten == sorted(arten, key=("entitaet", "geraet", "label", "unter_eintrag").index)
     schalter = next(p for p in plan if p["ref"] == "switch.mannschaft_k")
-    assert (schalter["name"], schalter["entity_id"]) == ("002-01_C_PLUG_MAN", "switch.002_01_c_plug_man")
+    assert (schalter["name"], schalter["entity_id"]) == ("P-017", "switch.p_017")
     label = next(p for p in plan if p["art"] == "label")
     assert label["dazu"] == ["Container", "Mannschaft", "Shelly Plug"] and label["weg"] == ["Lager"]
-    assert next(p for p in plan if p["art"] == "unter_eintrag")["name"] == "002-01_C_HZ_MAN_Konvektor01"
+    assert next(p for p in plan if p["art"] == "unter_eintrag")["name"] == "H-004"
     assert not any(p["art"] in ("plug", "bthome") for p in plan)   # macht nicht HA (06c)
 
 
@@ -170,8 +184,8 @@ def test_verweise_tauschen_und_status():
 def test_fuer_plug_und_nachholen_mischen():
     from logik.inventar import fuer_plug, nachholen_mischen, status, vorschau
     v = vorschau({"art": "MAN", "praefix": "002", "plugs": [_plug(bthome=[])]}, belegt=set())
-    assert [(s["ref"], s["neu"]) for s in fuer_plug(v["schritte"])] == [("sub_g1", "002-01_C_PLUG_MAN")]
-    fertig = vorschau({"art": "MAN", "praefix": "002", "plugs": [_plug(bthome=[], plug_name="002-01_C_PLUG_MAN")]})
+    assert [(s["ref"], s["neu"]) for s in fuer_plug(v["schritte"])] == [("sub_g1", "P-017")]
+    fertig = vorschau({"art": "MAN", "praefix": "002", "plugs": [_plug(bthome=[], plug_name="P-017")]})
     assert fuer_plug(fertig["schritte"]) == []
 
     alt = [{"ziel": "entitaet_id", "ref": "switch.a", "alt": "switch.a", "neu": "switch.b", "ergebnis": "ok"},
@@ -256,13 +270,11 @@ def test_abweichend_zaehlt_wie_uebernehmen():
     from logik.inventar import abweichend, vorschau
     roh = vorschau({"art": "MAN", "praefix": "002", "plugs": [_plug(entitaeten=[], bthome=[])]}, belegt=set())
     assert abweichend(roh["schritte"]) == sum(1 for s in roh["schritte"] if s["zustand"] != "gleich") > 0
-    fertig = _plug(geraet={"id": "dev1", "name": "002-01_C_PLUG_MAN"},
-                   schalter={"entity_id": "switch.002_01_c_plug_man", "name": "002-01_C_PLUG_MAN"}, entitaeten=[], bthome=[],
-                   plug_name="002-01_C_PLUG_MAN", name="002-01_C_HZ_MAN_Konvektor01",
-                   labels=["Container", "Mannschaft", "Shelly Plug"])
+    fertig = _plug(geraet={"id": "dev1", "name": "P-017"}, schalter={"entity_id": "switch.p_017", "name": "P-017"},
+                   entitaeten=[], bthome=[], plug_name="P-017", name="H-004", labels=["Container", "Mannschaft", "Shelly Plug"])
     assert abweichend(vorschau({"art": "MAN", "praefix": "002", "plugs": [fertig]}, belegt=set())["schritte"]) == 0   # „Namen ✓“
     konfl = vorschau({"art": "MAN", "praefix": "002", "plugs": [_plug(entitaeten=[], bthome=[])]},
-                     belegt={"switch.mannschaft_k", "switch.002_01_c_plug_man"})
+                     belegt={"switch.mannschaft_k", "switch.p_017"})
     assert abweichend(konfl["schritte"]) == abweichend(roh["schritte"])   # Konflikt zählt mit (weicht ab)
     assert abweichend([]) == 0
 
@@ -271,7 +283,7 @@ def test_mit_zuordnung_plug_naechste_nummer_und_vorschau():
     from logik.inventar import NEU_ZUGEORDNET, mit_zuordnung, vorschau
     eingabe = {"art": "MAN", "praefix": "002", "plugs": [_plug(gg=3, bthome=[])], "sensoren": []}
     neu = mit_zuordnung(eingabe, typ="PLUG", haengt="radiator", geraet={"id": "dev9", "name": "shellyplug-9", "original": "shellyplug-9"},
-                        schalter={"entity_id": "switch.shellyplug_9", "name": None}, labels_=[],
+                        schalter={"entity_id": "switch.shellyplug_9", "name": None}, labels_=[], nr=23, verbraucher_nr=9,
                         entitaeten=[{"entity_id": "sensor.shellyplug_9_power", "name": None, "klasse": "power"},
                                     {"entity_id": "sensor.shellyplug_9_rssi", "name": None, "klasse": "signal_strength"}])
     assert len(eingabe["plugs"]) == 1   # Eingabe bleibt unverändert
@@ -280,8 +292,11 @@ def test_mit_zuordnung_plug_naechste_nummer_und_vorschau():
     assert [e["entity_id"] for e in plug["entitaeten"]] == ["sensor.shellyplug_9_power"]
     v = vorschau(neu, belegt=set())
     ids = {s["alt"]: s["neu"] for s in v["schritte"] if s["ziel"] == "entitaet_id"}
-    assert ids["switch.shellyplug_9"] == "switch.002_04_c_plug_man"
-    assert any(s["neu"] == "002-04_C_HZ_MAN_Radiator01" for s in v["schritte"] if s["ziel"] == "unter_eintrag")
+    assert ids["switch.shellyplug_9"] == "switch.p_023"
+    assert any(s["neu"] == "H-009" for s in v["schritte"] if s["ziel"] == "unter_eintrag")
+    steckdose = mit_zuordnung(eingabe, typ="PLUG", haengt="nichts", geraet={"id": "dev8", "name": "x"}, schalter={"entity_id": "switch.y"},
+                              entitaeten=[], labels_=[], nr=24, verbraucher_nr=10)
+    assert steckdose["plugs"][-1]["verbraucher_nr"] is None   # nur Heizkörper und Bautrockner bekommen eine eigene Nummer
     # Plugs ohne gespeicherte Nummer zählen wie im Inventar nach dem neuen weiter
     lose = mit_zuordnung({**eingabe, "plugs": [_plug(gg=1, gg_fest=False, bthome=[])]}, typ="PLUG",
                          geraet={"id": "dev9", "name": "x"}, schalter={"entity_id": "switch.x"}, entitaeten=[], labels_=[])
@@ -292,13 +307,13 @@ def test_mit_zuordnung_plug_naechste_nummer_und_vorschau():
 
 def test_mit_zuordnung_sensor_ans_ende_seiner_art():
     from logik.inventar import InventarFehler as Fehler, mit_zuordnung, vorschau
-    tuer = {"typ": "DOOR", "geraet": {"id": "d1", "name": "Tür"}, "entitaeten": [], "labels": []}
+    tuer = {"typ": "DOOR", "nr": 5, "geraet": {"id": "d1", "name": "Tür"}, "entitaeten": [], "labels": []}
     eingabe = {"art": "MAN", "praefix": "002", "plugs": [], "sensoren": [tuer]}
-    neu = mit_zuordnung(eingabe, typ="DOOR", geraet={"id": "d2", "name": "Tür hinten"}, labels_=[],
+    neu = mit_zuordnung(eingabe, typ="DOOR", geraet={"id": "d2", "name": "Tür hinten"}, labels_=[], nr=11,
                         entitaeten=[{"entity_id": "binary_sensor.tuer_hinten", "name": None, "klasse": "door"}])
     v = vorschau(neu, belegt=set())
-    assert {s["gruppe"] for s in v["schritte"]} == {"002_C_DOOR_MAN", "002_C_DOOR_MAN_2"}
-    assert next(s for s in v["schritte"] if s["alt"] == "binary_sensor.tuer_hinten")["neu"] == "binary_sensor.002_c_door_man_2_tuer"
+    assert {s["gruppe"] for s in v["schritte"]} == {"K-005", "K-011"}
+    assert next(s for s in v["schritte"] if s["alt"] == "binary_sensor.tuer_hinten")["neu"] == "binary_sensor.k_011_tuer"
     with pytest.raises(Fehler):
         mit_zuordnung(eingabe, typ="PUMP", geraet={"id": "d3"}, entitaeten=[], labels_=[])
 
@@ -322,9 +337,74 @@ def test_sensor_verdrahtung_dieselbe_regel_wie_zuordnen():
 
 def test_mit_zuordnung_nicht_verdrahtet_bleibt_eingabe():
     from logik.inventar import mit_zuordnung, vorschau
-    t1 = {"typ": "TEMP", "geraet": {"id": "t1", "name": "Fühler"}, "entitaeten": [], "labels": []}
+    t1 = {"typ": "TEMP", "nr": 1, "geraet": {"id": "t1", "name": "Fühler"}, "entitaeten": [], "labels": []}
     eingabe = {"art": "MAN", "praefix": "002", "plugs": [], "sensoren": [t1]}
-    neu = mit_zuordnung(eingabe, typ="TEMP", geraet={"id": "t2", "name": "Fühler 2"}, labels_=[], verdrahtet=False,
+    neu = mit_zuordnung(eingabe, typ="TEMP", geraet={"id": "t2", "name": "Fühler 2"}, labels_=[], verdrahtet=False, nr=2,
                         entitaeten=[{"entity_id": "sensor.t2", "name": None, "klasse": "temperature"}])
     assert neu["sensoren"] == [t1]
     assert not any(s.get("ref") == "t2" for s in vorschau(neu, belegt=set())["schritte"])
+
+
+def test_vorschau_ohne_inventarnummer_bleibt_wie_es_ist():
+    """Etappe L2: ein Gerät, das noch nicht im Inventar steht, wird nie nach einem Platzhalter benannt (der Abgleich trägt
+    es nach); ohne Nummer des Heizkörpers bleibt auch der Unter-Eintrag."""
+    from logik.inventar import vorschau
+    v = vorschau({"art": "MAN", "praefix": "002", "plugs": [_plug(nr=None, bthome=[])],
+                  "sensoren": [{"typ": "TEMP", "nr": None, "geraet": {"id": "d2", "name": "x"}, "entitaeten": [], "labels": []}]})
+    assert v["schritte"] == []
+    ohne_hz = vorschau({"art": "MAN", "praefix": "002", "plugs": [_plug(verbraucher_nr=None, bthome=[])]})
+    assert not any(s["ziel"] == "unter_eintrag" for s in ohne_hz["schritte"]) and ohne_hz["schritte"]
+
+
+def test_nummern_aus_dem_inventar():
+    from logik.inventar import nummern_aus
+    roh = {"ausruestung": [{"id": "p", "typ": "PLUG", "nr": 17, "kennung": "mac:1"}, {"id": "h", "typ": "HZ", "nr": 4, "kennung": None},
+                           {"id": "t", "typ": "TEMP", "nr": None, "kennung": "bt:2"}, {"id": "k", "typ": "FEN", "nr": 3, "kennung": "bt:3"}],
+           "ausruestung_einsaetze": [{"ausruestung_id": "p", "geraet_id": "g1", "bis": None},
+                                     {"ausruestung_id": "h", "geraet_id": "g1", "bis": None},
+                                     {"ausruestung_id": "k", "geraet_id": None, "bis": None}]}
+    n = nummern_aus(roh)
+    assert n["kennung"] == {"mac:1": 17, "bt:3": 3}   # ohne Nummer keine (nie ein Platzhalter)
+    assert n["plug"] == {"g1": 17} and n["verbraucher"] == {"g1": 4}
+    assert n["frei"] == {"B": 1, "H": 5, "K": 4, "P": 18, "T": 1}
+
+
+def test_verbraucher_plan_neu_und_nach_umzug_dieselbe_nummer():
+    from logik.inventar import verbraucher_plan
+    geraete = [{"id": "g1", "rolle": "heizung", "typ": "oelradiator", "angelegt": "2026-10-01"},
+               {"id": "g2", "rolle": "heizung", "typ": "konvektor"}, {"id": "g3", "rolle": "pumpe"},
+               {"id": "g4", "rolle": "trockner"}, {"id": "g5", "rolle": "heizung"}]
+    offen = [{"geraet_id": "g1", "typ": "PLUG", "container_id": "c2", "von": "t1"},
+             {"geraet_id": "g2", "typ": "PLUG", "container_id": "c2", "von": "t2"},
+             {"geraet_id": "g2", "typ": "HZ", "container_id": "c2", "von": "t2"},          # hat schon seinen Heizkörper
+             {"geraet_id": "g3", "typ": "PLUG", "container_id": "s", "von": "t3"},
+             {"geraet_id": "g4", "typ": "PLUG", "container_id": "c2", "von": "t4"}]          # g5: kein Plug im Inventar
+    plan = verbraucher_plan(geraete, offen, {("g1", "HZ"): "h-alt"})
+    assert [(x["geraet_id"], x["typ"], x["ausruestung_id"], x["container_id"], x["von"]) for x in plan] == [
+        ("g1", "HZ", "h-alt", "c2", "t1"), ("g4", "BTR", None, "c2", "t4")]
+    assert plan[0]["modell"] == "Ölradiator" and plan[1]["modell"] is None
+
+
+def test_vorschau_zweiter_kanal_eines_geraets():
+    """Review L2: ein Shelly 2PM steht einmal im Inventar – der zweite Kanal bekommt `-2`, sonst kollidieren die IDs."""
+    from logik.inventar import vorschau
+    k1 = _plug(bthome=[], gg=1)
+    k2 = _plug(bthome=[], gg=2, geraet_id="sub_g2", verbraucher_nr=5,
+               schalter={"entity_id": "switch.zwei_kanal_1", "name": "Kanal 2"}, entitaeten=[])
+    v = vorschau({"art": "MAN", "praefix": "002", "plugs": [k1, k2]}, belegt=set())
+    ids = {s["alt"]: s["neu"] for s in v["schritte"] if s["ziel"] == "entitaet_id"}
+    assert ids["switch.mannschaft_k"] == "switch.p_017" and ids["switch.zwei_kanal_1"] == "switch.p_017_2"
+    assert v["konflikte"] == {}
+
+
+def test_nachholen_alter_umbenennung_mit_ihren_namen():
+    """Review L2: blieb eine Umbenennung vor den Inventarnummern halb fertig (Plug offline), holt „Nachholen“ ihren alten
+    Plug-Namen nach – nicht das neue Schema in den alten Eintrag."""
+    from logik.inventar import ausfuehrbar, fuer_plug, nachholen_auswahl, vorschau
+    v = vorschau({"art": "MAN", "praefix": "002", "plugs": [_plug(bthome=[])]}, belegt=set())
+    letzte = [{"ziel": "entitaet_id", "ref": "switch.mannschaft_k", "alt": "switch.mannschaft_k", "neu": "switch.002_01_c_plug_man",
+               "ergebnis": "ok"},
+              {"ziel": "plug", "ref": "sub_g1", "alt": "heizung-02", "neu": "002-01_C_PLUG_MAN", "ergebnis": "fehler"}]
+    n = nachholen_auswahl(v, letzte)
+    assert ausfuehrbar(n["schritte"]) == []   # nichts in HA
+    assert [(s["ref"], s["neu"]) for s in fuer_plug(n["schritte"])] == [("sub_g1", "002-01_C_PLUG_MAN")]

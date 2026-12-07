@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.8.213",
+    "datum": "2026-12-07",
+    "punkte": [
+      "Neu (Etappe L2, Bauplan `docs/bauplan-einsatz.md` §3, Herbert 06./07.12.2026): **Namen nach der Inventarnummer** – Container `C-002` (fremd `C-STRA-01`), Plugs `P-017`, Fühler `T-008`, Tür-/Fensterkontakte `K-005`, Heizkörper `H-031`, Bautrockner `B-002`; Messwerte wie bisher mit Endung (`sensor.p_017_energie`, `sensor.t_008_temperatur`). Kein Container, keine Rolle, keine Baustelle mehr im Namen – wo ein Gerät steckt und wofür, steht im Einsatz.",
+      "Neu: **Heizkörper mit eigener Nummer** – jedes Heizgerät mit Plug im Inventar bekommt einen eigenen Inventar-Eintrag (`H-NNN`, Bauart als Modell), der wandert unabhängig vom Plug; das Heizgerät der Integration heißt nach seinem Heizkörper.",
+      "Der Bestand bekommt seine Inventarnummern beim Laden (je Buchstabe in der Reihenfolge der Anlage, nie eine Lücke füllen). Die Container zeigen danach „⚠ weichen ab“: umgestellt wird **Container für Container** über die Vorschau (Übernehmen, Rückgängig) – vorher trägt der Abgleich alles ins Inventar, ein Gerät ohne Inventarnummer behält seinen Namen."
+    ]
+  },
+  {
     "version": "0.8.212",
     "datum": "2026-12-07",
     "punkte": [

@@ -25,7 +25,7 @@ from .const import (
 from .db import inventar as db_inventar
 from .kern import geraete as k_geraete
 from .logik.geraete import FEHLER_TEXT
-from .logik.inventar import HAENGT, SENSOR_TYP, kandidat_reihenfolge, sensor_verdrahtung, typ_vorschlag
+from .logik.inventar import HAENGT, SENSOR_TYP, VERBRAUCHER, kandidat_reihenfolge, sensor_verdrahtung, typ_vorschlag
 
 if TYPE_CHECKING:
     from .steuerung import Steuerung
@@ -275,6 +275,8 @@ async def async_bestand(hass: HomeAssistant, db: Any, container_id: str, bereich
 
 def status_uebernehmen(hass: HomeAssistant, roh: dict[str, Any], aid: str, status: str) -> None:
     """Status aus dem Inventar ans Gerät (BSM-034.02: ein Feld, kern/geraete); das Inventar hat ihn schon."""
+    if next((a["typ"] for a in roh["ausruestung"] if a["id"] == aid), None) in VERBRAUCHER.values():
+        return   # Heizkörper/Bautrockner: ihr Status gehört nicht dem Gerät am Plug (Etappe L2)
     e = next((x for x in roh["ausruestung_einsaetze"] if x["ausruestung_id"] == aid and not x.get("bis") and x.get("geraet_id")), None)
     einsatz = _einsatz(roh, e["container_id"]) if e is not None else None
     st = _steuerung(hass, einsatz["baustelle_id"]) if einsatz is not None else None

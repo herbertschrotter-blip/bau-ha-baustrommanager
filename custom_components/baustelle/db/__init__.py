@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -24,6 +25,8 @@ from .verbindung import Datenbank
 
 if TYPE_CHECKING:
     from ..steuerung import Steuerung
+
+_LOGGER = logging.getLogger(__name__)
 
 DATA_DB: HassKey[Datenbank] = HassKey(f"{DOMAIN}_datenbank")
 INTEGRATION = "_integration"   # bis Aufbau 7: baustelle_id für Daten der ganzen Integration (jetzt die ID der Instanz)
@@ -62,6 +65,20 @@ async def async_spiegeln(hass: HomeAssistant, struktur: dict[str, Any]) -> None:
     db.schreiber.dazu(arbeit("spiegeln", struktur, instanz, jetzt))
     await db.schreiber.async_schreiben()
     await async_abgezogene_laden(hass, struktur["baustelle"]["entry_id"])
+    await async_nummern_nachtragen(hass)
+
+
+async def async_nummern_nachtragen(hass: HomeAssistant) -> None:
+    """Etappe L2: Inventarnummern und Heizkörper-Einträge für den Bestand nachtragen (`inventar.nachtragen`)."""
+    from .inventar import nachtragen  # noqa: PLC0415
+
+    db = hass.data.get(DATA_DB)
+    if db is None or not db.bereit:
+        return
+    ergebnis = await db.async_ausfuehren(lambda v: nachtragen(v, dt_util.utcnow()))
+    if ergebnis and (ergebnis["verbraucher"] or ergebnis["nummern"]):
+        _LOGGER.info("Inventar: %s Heizkörper/Bautrockner angelegt, %s Inventarnummern vergeben",
+                     ergebnis["verbraucher"], ergebnis["nummern"])
 
 
 async def async_abgezogene_laden(hass: HomeAssistant, baustelle_id: str) -> None:

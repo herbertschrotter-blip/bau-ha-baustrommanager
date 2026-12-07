@@ -81,19 +81,19 @@ def test_frei_nur_geraetename():
 
 def test_container_eigen_naechste_und_belegt():
     v = container_vorschau(schacht=False, eigen=True, art="MAN", nummern=[1, 2, 3, 5, None])
-    assert v["inventar"] == "006_C_MAN" and v["nummer"] == 6 and v["naechste"] == 6 and not v["belegt"]
-    assert v["geraete"] == "006-01_C_PLUG_MAN"
+    assert v["inventar"] == "C-006" and v["art"] == "MAN" and v["nummer"] == 6 and v["naechste"] == 6 and not v["belegt"]
+    assert v["geraete"] == "P-/T-/K-NNN"   # Geräte heißen nach ihrer eigenen Nummer, nicht nach dem Container
     belegt = container_vorschau(schacht=False, eigen=True, art="MAN", nr=3, nummern=[1, 2, 3, 5])
-    assert belegt["belegt"] and "vergeben" in belegt["grund"] and belegt["inventar"] == "003_C_MAN"
+    assert belegt["belegt"] and "vergeben" in belegt["grund"] and belegt["inventar"] == "C-003"
     luecke = container_vorschau(schacht=False, eigen=True, art="LAG", nr=4, nummern=[1, 2, 3, 5])
-    assert not luecke["belegt"] and luecke["inventar"] == "004_C_LAG"   # nie vergebene Nummer (Bestand) geht
+    assert not luecke["belegt"] and luecke["inventar"] == "C-004"   # nie vergebene Nummer (Bestand) geht
     with pytest.raises(InventarFehler):
         container_vorschau(schacht=False, eigen=True, art="XYZ")
 
 
 def test_container_fremd_und_schacht():
     v = container_vorschau(schacht=False, eigen=False, art="MAN", firma="stra", fremd_nummern=[1])
-    assert v["inventar"] == "STRA-02_C_MAN" and v["nummer"] == 2 and v["geraete"] == "STRA-02-01_C_PLUG_MAN"
+    assert v["inventar"] == "C-STRA-02" and v["nummer"] == 2 and v["geraete"] == "P-/T-/K-NNN"
     with pytest.raises(InventarFehler):
         container_vorschau(schacht=False, eigen=False, art="MAN", firma="x")
     s = container_vorschau(schacht=True, eigen=True, art=None)
@@ -172,8 +172,10 @@ def test_nachholen_nur_die_auswahl():
     auswahl = [{**s, "auswahl": True, "ergebnis": "fehler" if s["ziel"] == "plug" else "ok"} for s in nur_geraet(v, {"switch.neu"})["schritte"]]
     aus = nachholen_auswahl(v, auswahl)
     assert {s["gruppe"] for s in aus["schritte"]} == {"001-02_C_PLUG_POL"}
-    assert aus["konflikte"] == {"switch.neu": "switch.001_02_c_plug_pol"}
-    assert len(nachholen_auswahl(v, [{k: x for k, x in s.items() if k != "auswahl"} for s in auswahl])["schritte"]) == 18
+    assert [s["ziel"] for s in aus["schritte"]] == ["plug"] and aus["konflikte"] == {}   # erledigte ID-Schritte nicht nochmal
+    # ohne Auswahl ebenso nur die offenen Schritte (Etappe L2: „Nachholen“ = was fehlt, nicht der ganze Container)
+    ohne = nachholen_auswahl(v, [{k: x for k, x in s.items() if k != "auswahl"} for s in auswahl])
+    assert [s["ziel"] for s in ohne["schritte"]] == ["plug"]
 
 
 def test_rolle_erster_heizkoerper_primaer():

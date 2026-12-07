@@ -163,7 +163,7 @@ async def async_ausfuehren(hass: HomeAssistant, db: Any, container_id: str, benu
     Baustelle bleibt angehalten, der Aufrufer lädt sie danach selbst neu (`async_reload`). `auswahl` (Assistent,
     Entscheidung A): bildet aus der Vorschau des Containers die auszuführende (z. B. nur das neue Gerät,
     `logik.inventar.nur_geraet`) – das ist immer eine neue Umbenennung, kein Nachholen."""
-    if (ergebnis := await async_vorschau(hass, db, container_id)) is None:
+    if (ergebnis := await async_vorschau(hass, db, container_id, sichern=not nur_plug)) is None:
         raise LookupError("Container ohne Bereich auf einer geladenen Baustelle")
     eingabe, v = ergebnis
     letzte = await db.async_ausfuehren(lambda verbindung: db_inventar.umbenennung_letzte(verbindung, container_id))
@@ -218,7 +218,7 @@ async def async_ausfuehren(hass: HomeAssistant, db: Any, container_id: str, benu
         nr, schritte, stand = await _merken(db, container_id, benutzer, letzte, jetzt_erledigt, nachholen=nachholen)
         st.protokoll("einstellung", eingabe["bereich_id"],
                      f"{'Umbenennung nachgeholt' if nachholen else 'Umbenannt nach Schema'} "
-                     f"({eingabe['praefix']}_C_{eingabe['art']}): {ok} Schritte"
+                     f"(C-{eingabe['praefix']}): {ok} Schritte"
                      + (f", {offen} offen ({', '.join(sorted(set(fehler.values())))})" if offen else ""))
         # getauscht: {alte Entity-ID: neue} dieses Laufs – die Seite bringt offene Entwürfe (Bearbeiten) darauf
         return {"id": nr, "status": stand, "schritte": schritte, "geaendert": geaendert, "nachgeholt": nachholen,
@@ -284,7 +284,7 @@ async def async_rueckgaengig(hass: HomeAssistant, db: Any, container_id: str, be
     await db.async_ausfuehren(lambda v: db_inventar.umbenennung_aendern(v, letzte["id"], schritte, stand))
     offen = sum(1 for u in erledigt if u["ergebnis"] == "fehler")
     st.protokoll("einstellung", eingabe["bereich_id"],
-                 f"Umbenennung zurückgenommen ({eingabe['praefix']}_C_{eingabe['art']}): "
+                 f"Umbenennung zurückgenommen (C-{eingabe['praefix']}): "
                  f"{sum(1 for u in erledigt if u['ergebnis'] == 'ok')} Schritte"
                  + (f", {offen} offen ({', '.join(sorted(set(fehler.values())))})" if offen else ""))
     if plan and neu_laden:   # sonst lädt der Aufrufer neu (Assistent, M12)

@@ -51,7 +51,7 @@ async def test_bestand_beim_anlegen_und_feste_nummer(hass: HomeAssistant, bauste
     assert weiter["nr"] == 8   # nächste nach der größten, nie eine Lücke
     alles = (await _senden(ws, 4, type="baustelle/inventar"))["result"]
     pol = next(x for x in alles["container"] if x["nr"] == 7)
-    assert [a["name"] for a in pol["ausruestung"]][:1] == ["007-01_C_PLUG_POL"]
+    assert [a["name"] for a in pol["ausruestung"]][:1] == ["P-001"]
     assert next(a for a in pol["ausruestung"] if a["typ"] == "PLUG")["geraet_id"] == HK1
 
 
@@ -145,7 +145,7 @@ async def test_vorschau_nennt_verweise(hass: HomeAssistant, baustelle_register, 
     ws = await hass_ws_client(hass)
     c = await _anlegen(ws, 1, entry, art="POL", bereich_id=C1)
     v = (await _senden(ws, 2, type="baustelle/inventar_vorschau", container_id=c["id"]))["result"]
-    assert {"art": "Automation", "name": "Polier morgens", "alt": "switch.hk1", "neu": "switch.001_01_c_plug_pol"} in v["verweise"]
+    assert {"art": "Automation", "name": "Polier morgens", "alt": "switch.hk1", "neu": "switch.p_001"} in v["verweise"]
 
 
 async def test_fensterkontakt_zuordnen_traegt_ins_aussehen_ein(hass: HomeAssistant, baustelle_register, hass_ws_client) -> None:
@@ -248,7 +248,7 @@ async def test_struktur_namen_je_container(hass: HomeAssistant, baustelle_regist
     nachher = bereich((await _senden(ws, 4, type="baustelle/struktur"))["result"], C1)
     offen = sum(1 for s in v["schritte"] if s["zustand"] != "gleich")
     assert offen > 0
-    assert nachher["namen"] == {"container_id": c["id"], "container": "001_C_MAN", "abweichend": offen}
+    assert nachher["namen"] == {"container_id": c["id"], "container": "C-001", "abweichend": offen}
 
 
 def _neuer_fuehler(hass: HomeAssistant) -> str:

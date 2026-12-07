@@ -9,7 +9,10 @@ from typing import Any
 
 from sqlalchemy import Connection, and_, func, insert, select, update
 
-from ..logik.inventar import MIT_GG, STATUS_AUSRUESTUNG, InventarFehler, firmenkuerzel_pruefen, naechste, nummer_frei
+from ..logik.inventar import (
+    BUCHSTABE, MIT_GG, STATUS_AUSRUESTUNG, VERBRAUCHER, VERBRAUCHER_DB, InventarFehler, firmenkuerzel_pruefen, naechste,
+    naechste_nummer, nummer_frei, nummern_nachtragen, verbraucher_plan,
+)
 from . import schema as s
 
 
@@ -174,7 +177,8 @@ def ausruestung_zuordnen(v: Connection, *, kennung: str, typ: str, modell: str |
     a = v.execute(select(s.ausruestung).where(s.ausruestung.c.kennung == kennung)).first()
     if a is None:
         aid = uuid.uuid4().hex
-        v.execute(insert(s.ausruestung).values(id=aid, typ=typ, modell=modell, kennung=kennung, status="aktiv", angelegt=jetzt))
+        v.execute(insert(s.ausruestung).values(id=aid, typ=typ, nr=_naechste_nr(v, typ), modell=modell, kennung=kennung,
+                                               status="aktiv", angelegt=jetzt))
     else:
         aid = a.id
         if a.status == "defekt":
@@ -201,7 +205,10 @@ def status_fuer_geraet(v: Connection, geraet_id: str, status: str) -> bool:
         raise ValueError(status)
     lfd = s.ausruestung_einsatz
     ids = select(lfd.c.ausruestung_id).where(lfd.c.geraet_id == geraet_id, lfd.c.bis.is_(None))
-    return bool(v.execute(update(s.ausruestung).where(s.ausruestung.c.id.in_(ids)).values(status=status)).rowcount)
+    # der Status gehört dem Schalter (Plug), nicht dem Heizkörper am selben Gerät (Etappe L2)
+    return bool(v.execute(update(s.ausruestung).where(s.ausruestung.c.id.in_(ids),
+                                                      s.ausruestung.c.typ.not_in(list(VERBRAUCHER.values())))
+                          .values(status=status)).rowcount)
 
 
 def container_von_bereich(v: Connection, bereich_id: str) -> str | None:
@@ -238,3 +245,47 @@ def ausruestung_entfernen(v: Connection, aid: str, jetzt: datetime) -> bool:
     """Laufenden Einsatz einer Ausrüstung beenden (sie wird frei); ihre Geschichte bleibt."""
     lfd = s.ausruestung_einsatz
     return bool(v.execute(update(lfd).where(lfd.c.ausruestung_id == aid, lfd.c.bis.is_(None)).values(bis=jetzt)).rowcount)
+
+
+# ---------------------------------------------------------------------- Inventarnummern (Etappe L2, bauplan-einsatz §3/§7)
+def _naechste_nr(v: Connection, typ: str) -> int | None:
+    """Nächste Inventarnummer für `typ` über die ganze Datenbank (mit PostgreSQL über alle Instanzen)."""
+    if typ not in BUCHSTABE:
+        return None
+    gleich = [k for k, b in BUCHSTABE.items() if b == BUCHSTABE[typ]]
+    return naechste_nummer(typ, [{"typ": typ, "nr": n} for n in
+                                 v.execute(select(s.ausruestung.c.nr).where(s.ausruestung.c.typ.in_(gleich))).scalars()])
+
+
+def nachtragen(v: Connection, jetzt: datetime) -> dict[str, int]:
+    """Bestand auf Inventarnummern bringen (idempotent, schreibt nur, was fehlt; Regeln in `logik/inventar`):
+
+    1. Jedes Heizgerät mit laufendem Plug-Einsatz bekommt den Einsatz seines Heizkörpers bzw. Bautrockners
+       (`verbraucher_plan`): im selben Container ab dem Beginn des Plug-Einsatzes, am selben Gerät (`geraet_id`). Gab es
+       seinen Eintrag schon (z. B. vor einem Umzug), behält er seine Nummer; sonst ein neuer Eintrag ohne Kennung
+       (Aufkleber), Bauart als Modell.
+    2. Ausrüstung ohne Nummer bekommt die nächste ihres Buchstabens in der Reihenfolge der Anlage.
+    Ergebnis: {"verbraucher": Einsätze begonnen, "nummern": vergeben}."""
+    lfd, a = s.ausruestung_einsatz, s.ausruestung
+    einsaetze = [dict(r._mapping) for r in v.execute(
+        select(lfd.c.ausruestung_id, lfd.c.container_id, lfd.c.geraet_id, lfd.c.von, lfd.c.bis, a.c.typ)
+        .join(a, a.c.id == lfd.c.ausruestung_id).order_by(lfd.c.von))]
+    offen = [e for e in einsaetze if e["bis"] is None]
+    belegt = {e["ausruestung_id"] for e in offen}
+    frueher = {(e["geraet_id"], e["typ"]): e["ausruestung_id"] for e in einsaetze   # jüngster gewinnt (nach `von`)
+               if e["geraet_id"] and e["typ"] in VERBRAUCHER.values() and e["ausruestung_id"] not in belegt}
+    geraete = [dict(r._mapping) for r in v.execute(select(s.geraet.c.id, s.geraet.c.rolle, s.geraet.c.typ, s.geraet.c.angelegt)
+                                                   .where(s.geraet.c.entfernt.is_(None), s.geraet.c.rolle.in_(list(VERBRAUCHER_DB))))]
+    plan = verbraucher_plan(geraete, offen, frueher)
+    for x in plan:
+        aid = x["ausruestung_id"]
+        if aid is None:
+            aid = uuid.uuid4().hex
+            v.execute(insert(a).values(id=aid, typ=x["typ"], modell=x["modell"], kennung=None, status="aktiv",
+                                       angelegt=x["angelegt"] or jetzt))
+        v.execute(insert(lfd).values(ausruestung_id=aid, von=x["von"], container_id=x["container_id"], gg=None,
+                                     geraet_id=x["geraet_id"]))
+    neu = nummern_nachtragen(dict(r._mapping) for r in v.execute(select(a.c.id, a.c.typ, a.c.nr, a.c.angelegt)))
+    for aid, nr in neu.items():
+        v.execute(update(a).where(a.c.id == aid, a.c.nr.is_(None)).values(nr=nr))
+    return {"verbraucher": len(plan), "nummern": len(neu)}

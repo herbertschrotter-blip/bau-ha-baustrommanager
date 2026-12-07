@@ -12,19 +12,19 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from .test_umbenennen import _container, _senden, baustelle_register  # noqa: F401 – Fixture
 
-BELEGT = "switch.001_01_c_plug_man"
+BELEGT = "switch.p_001"
 
 
 def _fremdes_geraet(hass: HomeAssistant, *, geladen: bool = True, meldet: bool = True) -> tuple[str, MockConfigEntry]:
-    """Ein fremdes Gerät mit eigenem Namen „001-01_C_PLUG_MAN“, das die Ziel-ID des Plugs hält (wie das FRITZ!-Gerät)."""
+    """Ein fremdes Gerät mit eigenem Namen „P-001“, das die Ziel-ID des Plugs hält (wie das FRITZ!-Gerät)."""
     quelle = MockConfigEntry(domain="fritzbox", title="fritz.box")
     quelle.add_to_hass(hass)
     if geladen:
         quelle.mock_state(hass, ConfigEntryState.LOADED)
     geraete, ents = dr.async_get(hass), er.async_get(hass)
     g = geraete.async_get_or_create(config_entry_id=quelle.entry_id, identifiers={("fritzbox", "dect1")}, name="FRITZ!DECT 200 Büro")
-    geraete.async_update_device(g.id, name_by_user="001-01_C_PLUG_MAN")
-    for domain, uid, objekt in (("switch", "dect1-s", "001_01_c_plug_man"), ("sensor", "dect1-t", "001_01_c_plug_man_temperatur")):
+    geraete.async_update_device(g.id, name_by_user="P-001")
+    for domain, uid, objekt in (("switch", "dect1-s", "p_001"), ("sensor", "dect1-t", "p_001_temperatur")):
         e = ents.async_get_or_create(domain, "fritzbox", uid, suggested_object_id=objekt, config_entry=quelle, device_id=g.id)
         if meldet:
             hass.states.async_set(e.entity_id, "on" if domain == "switch" else "21.5")
@@ -47,9 +47,9 @@ async def test_vorschau_zeigt_das_belegende_geraet(hass: HomeAssistant, baustell
     assert v["success"], v
     assert v["result"]["konflikte"] == {"switch.hk1": BELEGT}
     (k,) = v["result"]["belegt_von"]
-    assert k["ref"] == gid and k["art"] == "geraet" and k["name"] == "001-01_C_PLUG_MAN" and k["werksname"] == "FRITZ!DECT 200 Büro"
+    assert k["ref"] == gid and k["art"] == "geraet" and k["name"] == "P-001" and k["werksname"] == "FRITZ!DECT 200 Büro"
     assert k["trifft"] == [BELEGT] and not k["verwaist"] and k["baustelle"] is None
-    assert k["werks"] == {BELEGT: "switch.fritz_dect_200_buro", "sensor.001_01_c_plug_man_temperatur": "sensor.fritz_dect_200_buro_temperatur"}
+    assert k["werks"] == {BELEGT: "switch.fritz_dect_200_buro", "sensor.p_001_temperatur": "sensor.fritz_dect_200_buro_temperatur"}
     assert k["loesungen"]["zuruecksetzen"]["ok"] and not k["loesungen"]["entfernen"]["ok"]
     assert [e["entity_id"] for e in k["entitaeten"] if e["trifft"]] == [BELEGT]
 
