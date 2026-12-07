@@ -335,7 +335,7 @@ async def async_abrechnung(
         werte[eid], werte_zeitraum[eid] = {}, {}
         for b in q.bereiche:
             teile = q.energie_ids(b["id"])
-            werte[eid][b["id"]] = _summe_je_zeit(roh, teile)
+            werte[eid][b["id"]] = [(zeit, kwh) for zeit, kwh in _summe_je_zeit(roh, teile)]
             v = a.verbrauch(je_periode, teile, zr.n)
             werte_zeitraum[eid][b["id"]] = [(zr.beginn(i, zone), v[i]) for i in range(zr.n)]
     daten = abrechnung_daten(quellen, werte, preis, pfn)

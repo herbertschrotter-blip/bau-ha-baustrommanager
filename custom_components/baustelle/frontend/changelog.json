@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.8.214",
+    "datum": "2026-12-07",
+    "punkte": [
+      "Fix: Typprüfung (mypy, GitHub „Prüfen – typen“) wieder grün – seit 0.8.200 rot: Zeitreihen der Abrechnung, Abziehen ohne geladenen Eintrag, Kennung nur von echten HA-Geräten (nicht von Untergeräten). Am Verhalten ändert sich nichts."
+    ]
+  },
+  {
     "version": "0.8.213",
     "datum": "2026-12-07",
     "punkte": [

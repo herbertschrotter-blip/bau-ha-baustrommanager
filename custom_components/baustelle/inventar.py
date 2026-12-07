@@ -218,7 +218,7 @@ async def _abziehen(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     entry = hass.config_entries.async_get_entry(ergebnis["baustelle_id"])
     st = getattr(entry, "runtime_data", None) if entry is not None and entry.domain == DOMAIN else None
     bid = ergebnis["bereich_id"]
-    if st is not None and bid and bid in entry.subentries:
+    if entry is not None and st is not None and bid and bid in entry.subentries:
         name = entry.subentries[bid].title
         st.neu_laden_folgt = True
         try:
@@ -297,7 +297,7 @@ class _Nummern:
 
     def von_geraet(self, hass: HomeAssistant, device_id: str | None) -> int | None:
         geraet = dr.async_get(hass).async_get(device_id) if device_id else None
-        return self.kennung.get(_kennung(geraet)) if geraet is not None else None
+        return self.kennung.get(_kennung(geraet)) if isinstance(geraet, dr.DeviceEntry) else None
 
 
 def vorschau_eingabe(hass: HomeAssistant, roh: dict[str, Any], container_id: str) -> dict[str, Any] | None:

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.8.214] – 2026-12-07
+
+- Fix: Typprüfung (mypy, GitHub „Prüfen – typen“) wieder grün – seit 0.8.200 rot: Zeitreihen der Abrechnung, Abziehen
+  ohne geladenen Eintrag, Kennung nur von echten HA-Geräten (nicht von Untergeräten). Am Verhalten ändert sich nichts.
+
 ## [0.8.213] – 2026-12-07
 
 - Neu (Etappe L2, Bauplan `docs/bauplan-einsatz.md` §3, Herbert 06./07.12.2026): **Namen nach der Inventarnummer** –
