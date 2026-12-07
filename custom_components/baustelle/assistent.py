@@ -530,7 +530,8 @@ SCHEMA_CONTAINER: dict[str | vol.Marker, Any] = {vol.Required("entry_id"): str, 
                     vol.Optional("eigen", default=True): bool, vol.Optional("art"): vol.Any(None, vol.In(list(CONTAINER_ARTEN))),
                     vol.Optional("nr"): vol.Any(None, vol.All(int, vol.Range(min=1, max=999))),
                     vol.Optional("firma_id"): vol.Any(None, str), vol.Optional("kuerzel"): vol.Any(None, str),
-                    vol.Optional("ohne_inventar", default=False): bool}
+                    vol.Optional("ohne_inventar", default=False): bool,
+                    vol.Optional("container_id"): vol.Any(None, str)}   # Etappe L: Container aus dem Inventar hier anmelden
 
 
 def _container_plan(st: Steuerung | None, roh: dict[str, Any] | None, msg: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any] | None]:
@@ -548,6 +549,16 @@ def _container_plan(st: Steuerung | None, roh: dict[str, Any] | None, msg: dict[
         return v, {**firma, "kuerzel": None, "kuerzel_neu": False}
     if roh is None:
         raise InventarFehler("Datenbank nicht erreichbar – ohne sie gibt es kein Inventar")
+    if msg.get("container_id"):   # Etappe L: vorhandener Container (im Lager oder abgezogen) – seine Nummer bleibt
+        c = next((x for x in roh.get("container") or [] if x["id"] == msg["container_id"]), None)
+        if c is None:
+            raise InventarFehler("Container nicht im Inventar")
+        if any(e["container_id"] == c["id"] and not e.get("bis") for e in roh.get("einsaetze") or []):
+            raise InventarFehler("Der Container steht noch auf einer Baustelle – erst dort abziehen")
+        if c.get("firma_kuerzel"):
+            raise InventarFehler("Fremdcontainer wechseln die Baustelle nicht – dort neu anlegen")
+        return container_vorschau(schacht=False, eigen=True, art=msg.get("art") or c.get("art"), nr=c.get("nr"),
+                                  nummern=[x.get("nr") for x in roh.get("container") or [] if x["id"] != c["id"]]), None
     if msg["eigen"]:
         return container_vorschau(schacht=False, eigen=True, art=msg.get("art"), nr=msg.get("nr"),
                                   nummern=[c.get("nr") for c in roh.get("container") or []]), None
@@ -628,11 +639,16 @@ async def ws_container_neu(hass: HomeAssistant, connection: websocket_api.Active
         aus: dict[str, Any] = {"ok": True, "bereich_id": bid, "name": name, "inventar": None, "container_id": None}
         if inventar:
             jetzt: datetime = dt_util.utcnow()
-            c = await db.async_ausfuehren(lambda x: db_inventar.container_anlegen(
-                x, art=msg["art"], baustelle_id=msg["entry_id"], instanz_id=db.instanz_id, jetzt=jetzt,
-                firma_kuerzel=firma["kuerzel"] if firma else None, bereich_id=bid, nr=msg.get("nr") if msg["eigen"] else None,
-                bereich_name=name))
-            if c is None:
+            if msg.get("container_id"):   # Etappe L: vorhandener Container, neuer Einsatz mit Rolle
+                c = await db.async_ausfuehren(lambda x: db_inventar.container_einsetzen(
+                    x, msg["container_id"], baustelle_id=msg["entry_id"], bereich_id=bid, instanz_id=db.instanz_id, jetzt=jetzt,
+                    rolle=msg.get("art"), bereich_name=name))
+            else:
+                c = await db.async_ausfuehren(lambda x: db_inventar.container_anlegen(
+                    x, art=msg["art"], baustelle_id=msg["entry_id"], instanz_id=db.instanz_id, jetzt=jetzt,
+                    firma_kuerzel=firma["kuerzel"] if firma else None, bereich_id=bid, nr=msg.get("nr") if msg["eigen"] else None,
+                    bereich_name=name))
+            if not c:
                 aus.update(ok=False, fehler=f"Bereich angelegt, aber nicht ins Inventar: {db.fehler or 'Datenbank'} – "
                                             "über den Chip „Nicht im Inventar – aufnehmen ›“ nachholen")
             else:

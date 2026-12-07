@@ -4,12 +4,12 @@ Regeln aus `logik/inventar.py`."""
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import Connection, and_, func, insert, select, update
 
-from ..logik.inventar import MIT_GG, STATUS_AUSRUESTUNG, firmenkuerzel_pruefen, naechste, nummer_frei
+from ..logik.inventar import MIT_GG, STATUS_AUSRUESTUNG, InventarFehler, firmenkuerzel_pruefen, naechste, nummer_frei
 from . import schema as s
 
 
@@ -56,12 +56,52 @@ def container_anlegen(v: Connection, *, art: str, baustelle_id: str, instanz_id:
         werte = {"nr": nummer_frei(nr, alle) if nr else naechste(alle), "firma_kuerzel": None, "fremd_nr": None}
     v.execute(insert(s.container).values(id=cid, art=art, status="aktiv", angelegt=jetzt, **werte))
     v.execute(insert(s.container_einsatz).values(container_id=cid, von=jetzt, baustelle_id=baustelle_id,
-                                                 bereich_id=bereich_id, instanz_id=instanz_id))
+                                                 bereich_id=bereich_id, instanz_id=instanz_id, rolle=art))
     if bereich_id and not v.execute(update(s.bereich).where(s.bereich.c.id == bereich_id).values(container_id=cid)).rowcount \
             and bereich_name:
         v.execute(insert(s.bereich).values(id=bereich_id, baustelle_id=baustelle_id, name=bereich_name, art="container",
                                            container_id=cid, angelegt=jetzt))
     return {"id": cid, "art": art, **werte}
+
+
+def container_abziehen(v: Connection, cid: str, bis: datetime, bleiben: list[str] | tuple[str, ...] = (),
+                       grund: str = "abgezogen") -> dict[str, Any] | bool:
+    """Etappe L (docs/bauplan-einsatz.md §5): Der laufende Einsatz endet mit `bis` (nie vor seinem Beginn), Grund
+    „abgezogen“. Geräte in `bleiben` werden frei (ihr Einsatz endet gleich); die anderen reisen mit dem Container – ihr
+    Einsatz im Container läuft weiter, die Verbindung zum Unter-Eintrag in HA endet. Nichts wird gelöscht. False: kein
+    laufender Einsatz. Liefert Bereich und Baustelle des beendeten Einsatzes."""
+    ce, ae = s.container_einsatz, s.ausruestung_einsatz
+    r = v.execute(select(ce).where(ce.c.container_id == cid, ce.c.bis.is_(None))).first()
+    if r is None:
+        return False
+    von = r.von if r.von.tzinfo else r.von.replace(tzinfo=timezone.utc)   # SQLite liefert ohne Zone (gespeichert in UTC)
+    ende = max(bis if bis.tzinfo else bis.replace(tzinfo=timezone.utc), von)
+    v.execute(update(ce).where(ce.c.container_id == cid, ce.c.von == r.von).values(bis=ende, grund_ende=grund))
+    if bleiben:
+        v.execute(update(ae).where(ae.c.container_id == cid, ae.c.bis.is_(None), ae.c.ausruestung_id.in_(list(bleiben))).values(bis=ende))
+    v.execute(update(ae).where(ae.c.container_id == cid, ae.c.bis.is_(None)).values(geraet_id=None))
+    if r.bereich_id:
+        v.execute(update(s.bereich).where(s.bereich.c.id == r.bereich_id).values(container_id=None))
+    return {"bereich_id": r.bereich_id, "baustelle_id": r.baustelle_id, "bis": ende.isoformat()}
+
+
+def container_einsetzen(v: Connection, cid: str, *, baustelle_id: str, bereich_id: str, instanz_id: str | None,
+                        jetzt: datetime, rolle: str | None = None, bereich_name: str | None = None) -> dict[str, Any] | bool:
+    """Etappe L: ein Container aus dem Inventar (im Lager oder abgezogen) kommt auf diese Baustelle – neuer Einsatz mit
+    Rolle im neuen Bereich. False: Container gibt es nicht; `InventarFehler`, solange er noch einen laufenden Einsatz hat."""
+    c = v.execute(select(s.container).where(s.container.c.id == cid)).first()
+    if c is None:
+        return False
+    if c.status != "aktiv":
+        raise InventarFehler("Ausgeschiedene Container kommen auf keine Baustelle mehr")
+    if v.execute(select(s.container_einsatz.c.von).where(s.container_einsatz.c.container_id == cid, s.container_einsatz.c.bis.is_(None))).first():
+        raise InventarFehler("Der Container steht noch auf einer Baustelle – erst dort abziehen (oder „Umziehen“)")
+    v.execute(insert(s.container_einsatz).values(container_id=cid, von=jetzt, baustelle_id=baustelle_id, bereich_id=bereich_id,
+                                                 instanz_id=instanz_id, rolle=rolle))
+    if not v.execute(update(s.bereich).where(s.bereich.c.id == bereich_id).values(container_id=cid)).rowcount and bereich_name:
+        v.execute(insert(s.bereich).values(id=bereich_id, baustelle_id=baustelle_id, name=bereich_name, art="container",
+                                           container_id=cid, angelegt=jetzt))
+    return {"id": cid, "art": c.art, "nr": c.nr, "firma_kuerzel": c.firma_kuerzel, "fremd_nr": c.fremd_nr}
 
 
 def container_status(v: Connection, cid: str, status: str, jetzt: datetime) -> bool:

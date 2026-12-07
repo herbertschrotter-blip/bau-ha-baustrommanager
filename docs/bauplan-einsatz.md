@@ -6,7 +6,7 @@ verlässt die Baustelle nur durch Löschen. Ziel nach dem Muster der Instandhalt
 Platz“, IEC 81346): **Der Name ist nur die Inventarnummer und bleibt für immer; wo und wofür steht in Einsätzen mit
 Zeitraum; Statistik und Abrechnung rechnen über die Einsätze.**
 
-Stand: Plan vom 06.12.2026 (Herbert: „schlag du mir ein System vor, das sicher funktioniert“ – „mach mal!“), noch nichts
+Stand: .01, .03, .04 erledigt, .05 zum Teil (0.8.209–0.8.211, 07.12.2026); .02 Namen und .06 Umstellung offen. Plan vom 06.12.2026 (Herbert: „schlag du mir ein System vor, das sicher funktioniert“ – „mach mal!“), noch nichts
 gebaut. Baut auf dem Inventar auf (`docs/bauplan-inventar.md`, BSM-031: Tabellen `container`, `container_einsatz`,
 `ausruestung`, `ausruestung_einsatz`, Umbenennen samt Entity-IDs) und ändert dessen Namensregel §4 vom 08.10.2026.
 
@@ -109,11 +109,11 @@ Zeitpunkt des Löschens, Grund „in HA gelöscht“, Meldung auf der Seite zum 
 
 | ☐ | Schritt | Inhalt | Herbert sieht |
 |---|---|---|---|
-| ☐ | .01 Mockup | Container abziehen, anmelden, umziehen; Geschichte des Containers; Rangliste/Abrechnung mit abgezogenem Container; Vorschau der Umstellung | Mockup |
+| ☑ | .01 Mockup (abgenommen 06.12.2026) | Container abziehen, anmelden, umziehen; Geschichte des Containers; Rangliste/Abrechnung mit abgezogenem Container; Vorschau der Umstellung | Mockup |
 | ☐ | .02 Regeln | `logik/inventar.py` Namen §3, `logik/einsatz.py` Zeiträume schneiden, Verbrauch je Einsatz, ein offener Einsatz – mit Tests | nichts |
-| ☐ | .03 Datenbank | Aufbau 10 (§4), SQLite und PostgreSQL, Rückweg | nichts |
-| ☐ | .04 Rechnung | Auswertung, Rangliste, Abrechnung, CSV über Einsätze (§6) – behebt Befund 2 | abgezogene Container in Statistik und Abrechnung |
-| ☐ | .05 Abläufe | Abziehen, Anmelden, Umziehen, Tauschen, Abgleich bei Löschen in HA (§5) – Schnittstelle und Seite | neue Knöpfe |
+| ☑ | .03 Datenbank | 0.8.209: Aufbau 12 (§4), SQLite und PostgreSQL, Rückweg | nichts |
+| ☑ | .04 Rechnung (0.8.209) | Auswertung, Rangliste, Abrechnung, CSV über Einsätze (§6) – behebt Befund 2 | abgezogene Container in Statistik und Abrechnung |
+| ◐ | .05 Abläufe (0.8.211: Abziehen, Anmelden; offen Tauschen, Rolle ändern) | Abziehen, Anmelden, Umziehen, Tauschen, Abgleich bei Löschen in HA (§5) – Schnittstelle und Seite | neue Knöpfe |
 | ☐ | .06 Umstellung | §7 mit Herbert: 004 nachtragen, Bestand umbenennen | neue Namen |
 
 ## 9. Entscheidungen und Offen

@@ -314,6 +314,13 @@ function beispielHass({ STRUKTUR, REFERENZ = false, ZUSTAENDE = null, VEKTOR = {
         I.bereiche_ohne = I.bereiche_ohne.filter(x => x.id !== m.bereich_id);
         return { id, art: m.art, nr, firma_kuerzel: m.firma_kuerzel || null, fremd_nr: fnr, ...(m.bereich_id ? { ausruestung: [] } : {}) };
       }
+      case 'container_abziehen': {   // Etappe L: Einsatz endet, Geräte in „bleiben“ werden frei (wie db/inventar.container_abziehen)
+        if (!c || !c.einsatz) nichtGefunden('Container ohne laufenden Einsatz');
+        const ende = m.bis || '2026-09-29T14:20:00+00:00', fertig = c.einsatz; fertig.bis = ende; c.einsatz = null;
+        for (const a of c.ausruestung.filter(x => (m.bleiben || []).includes(x.id))) I.ausruestung_frei.push({ id: a.id, typ: a.typ, typ_label: a.typ_label, status: a.status, modell: a.modell });
+        c.ausruestung = c.ausruestung.filter(x => !(m.bleiben || []).includes(x.id));
+        return { ok: true, bereich_id: fertig.bereich_id, baustelle_id: fertig.baustelle_id, bis: ende };
+      }
       case 'container_status': if (!c) nichtGefunden('nicht gefunden'); c.status = m.status; if (m.status === 'ausgeschieden') { c.einsatz = null; c.geschichte.forEach(x => { x.bis = x.bis || '2026-09-29T14:20:00+00:00'; }); } return { ok: true };
       case 'ausruestung_status': { const a = alle.find(x => x.id === m.ausruestung_id); if (!a) nichtGefunden('nicht gefunden'); a.status = m.status; return { ok: true }; }
       case 'ausruestung_entfernen': { const k = I.container.find(x => x.ausruestung.some(a => a.id === m.ausruestung_id)); if (!k) nichtGefunden('keine laufende Zuordnung');

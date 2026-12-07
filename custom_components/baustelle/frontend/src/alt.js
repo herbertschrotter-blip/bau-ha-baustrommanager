@@ -1944,8 +1944,10 @@ class BaustellePanel extends LitElement {
   assistentZumContainer(s) { this.s.sheet = null; return this.bereichEinst(s.bid); }
   containerForm() { return { schacht: false, eigen: true, art: 'MAN', nr: null, firma_id: '', kuerzel: '', name: '', ohneInventar: false }; }
   containerNeuAuf(zurueck) { this.s.sheet = { art: 'container-neu', form: this.containerForm(), zurueck }; return this.neuZeichnen(); }
+  /* Etappe L: Container aus dem Inventar (im Lager oder abgezogen) auf dieser Baustelle anmelden – dasselbe Formular, Nummer bleibt */
+  containerAnmeldenAuf(c, zurueck = null) { this.s.sheet = { art: 'container-neu', form: { ...this.containerForm(), art: c.art, container_id: c.id, name: c.art_label || '' }, zurueck }; return this.neuZeichnen(); }
   containerFelder(f) {
-    return { schacht: !!f.schacht, eigen: !!f.eigen, ...(f.schacht ? {} : { art: f.art }), ...(!f.schacht && f.ohneInventar ? { ohne_inventar: true } : {}), ...(!f.schacht && f.eigen && f.nr ? { nr: f.nr } : {}),
+    return { schacht: !!f.schacht, eigen: !!f.eigen, ...(f.container_id ? { container_id: f.container_id } : {}), ...(f.schacht ? {} : { art: f.art }), ...(!f.schacht && f.ohneInventar ? { ohne_inventar: true } : {}), ...(!f.schacht && f.eigen && f.nr ? { nr: f.nr } : {}),
       ...(!f.schacht && !f.eigen && f.firma_id ? { firma_id: f.firma_id } : {}), ...(!f.schacht && !f.eigen && (f.kuerzel || '').trim() ? { kuerzel: f.kuerzel.trim() } : {}) };
   }
   containerSchluessel(f) { return 'cnv:' + JSON.stringify(this.containerFelder(f)); }

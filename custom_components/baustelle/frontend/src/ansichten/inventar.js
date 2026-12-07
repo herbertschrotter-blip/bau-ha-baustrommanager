@@ -87,6 +87,8 @@ function containerSheet(p, s) {
       ${aktiv ? html`<button class="zeile nur-admin" data-k="zuordnen-auf" @click=${p.nurAdmin(() => hier ? p.assistentAuf({ bid: hier.id, vorgabe: true }) : p.invAuf({ art: 'inv-zuordnen', id: c.id, haengt: 'konvektor' }))}><span class="blau">+ Gerät zuordnen</span>${hier ? html`<span class="leise">Assistent</span>` : nothing}</button>` : nothing}</div>
     <div class="glas-panel liste inv-liste"><div class="gruppe">Geschichte</div>${c.geschichte.slice().reverse().map(e => html`<div class="zeile"><span>${ort(p, e)}</span><span class="leise">${e.bis ? datum(e.von) + ' – ' + datum(e.bis) : 'seit ' + datum(e.von)}</span></div>`)}</div>
     ${aktiv && c.einsatz && c.einsatz.bereich_id ? html`${knopf(benennenText(p, c), () => p.invAuf({ art: 'inv-vorschau', id: c.id }), 'amber', 'pruefen')}${knopf('Rückgängig …', p.nurAdmin(() => p.invAuf({ art: 'inv-vorschau', id: c.id, rueck: true })), 'nur-admin', 'rueck')}` : nothing}
+    ${aktiv && c.einsatz ? knopf('Abziehen …', p.nurAdmin(() => p.invAuf({ art: 'inv-abziehen', id: c.id, zurueck: s })), 'nur-admin', 'abziehen') : nothing}
+    ${aktiv && !c.einsatz && c.eigen && p.d ? knopf(`Hier anmelden (${p.d.titel}) …`, p.nurAdmin(() => p.containerAnmeldenAuf(c, s)), 'amber nur-admin', 'anmelden') : nothing}
     ${aktiv ? (s.sicher ? knopf(`${c.name} wirklich ausscheiden`, p.nurAdmin(() => p.invSenden({ aktion: 'container_status', container_id: c.id, status: 'ausgeschieden' }, 'Ausgeschieden', true)), 'rot nur-admin', 'ausscheiden')
       : knopf('Ausscheiden …', p.nurAdmin(() => { s.sicher = true; p.neuZeichnen(); }), 'leise-k nur-admin', 'ausscheiden')) : nothing}
     ${knopf('Schließen', () => p.schliessen(), 'leise-k')}`;
@@ -211,7 +213,25 @@ function vorschauSheet(p, s) {
   return html`${kopf}${zahlen}${verweise}<div class="inv-inhalt">${tabelle}${B.map(k => belegtKarte(p, s, k))}</div>${!erg && V.hinweis ? html`<div class="leise inv-p">${V.hinweis}</div>` : nothing}${ende}`;
 }
 
-export const INVENTAR_EINBLENDUNGEN = { 'inv-container': containerSheet, 'inv-neu': anlegenSheet, 'inv-zuordnen': zuordnenSheet, 'inv-vorschau': vorschauSheet };
+/* ---------- Einblendung: Abziehen (Etappe L, Mockup einsatz.html) – Zeitpunkt, Geräte mit oder bleiben ---------- */
+function abziehenSheet(p, s) {
+  const I = p.invDaten(), c = I && I.container.find(x => x.id === s.id), z = () => p.neuZeichnen();
+  if (!c) return html`${GRIFF}<div class="leer">lädt …</div>`;
+  s.bleiben ||= []; const jetzt = s.wann !== 'datum';
+  const senden = () => p.invSenden({ aktion: 'container_abziehen', container_id: c.id, bis: jetzt ? null : s.dt || null, bleiben: s.bleiben }, `${c.name} abgezogen – Verbrauch bis dahin bleibt in Auswertung und Abrechnung`, true);
+  return html`${GRIFF}<h3>${c.name} abziehen</h3><div class="leise inv-unterzeile">${c.art_label} · verlässt ${ort(p, c.einsatz)}</div>
+    <div class="feld">Wann<div class="seg klein inv-seg">${[['jetzt', 'Jetzt'], ['datum', 'Datum und Uhrzeit']].map(([k, t]) => html`<button data-v=${k} class=${(s.wann || 'jetzt') === k ? 'on' : ''} @click=${() => { s.wann = k; z(); }}>${t}</button>`)}</div>
+      ${jetzt ? nothing : html`<input type="datetime-local" data-f="bis" .value=${s.dt || ''} @change=${e => { s.dt = e.target.value; }}><div class="leise inv-p">Bis dahin zählt der Verbrauch noch für diese Baustelle.</div>`}</div>
+    <div class="glas-panel liste inv-liste"><div class="gruppe">Geräte</div>${c.ausruestung.length ? c.ausruestung.map(a => { const bleibt = s.bleiben.includes(a.id);
+      return html`<div class="zeile inv-ab-g"><div><b class="inv-id">${a.name || a.typ_label}</b><div class="leise">${a.typ_label}</div></div><div class="seg klein">${[[false, 'mit dem Container'], [true, 'bleibt hier']].map(([w, t]) => html`<button class=${bleibt === w ? 'on' : ''} @click=${() => { s.bleiben = w ? [...s.bleiben, a.id] : s.bleiben.filter(x => x !== a.id); z(); }}>${t}</button>`)}</div></div>`; }) : html`<div class="leer">Keine Ausrüstung</div>`}</div>
+    <div class="glas-panel liste inv-liste"><div class="gruppe">Was passiert</div>
+      <div class="zeile"><span>Der Verbrauch bis zum Abziehen bleibt in Auswertung, Rangliste und Abrechnung.</span></div>
+      <div class="zeile"><span>Der Container wird hier nicht mehr geregelt; er und seine Geräte verschwinden von dieser Baustelle in Home Assistant.</span></div>
+      <div class="zeile"><span>Geräte „mit dem Container“ reisen mit, die anderen werden frei. Nichts wird gelöscht – Namen, Statistik und Geschichte bleiben.</span></div></div>
+    ${knopf(`${c.name} abziehen`, p.nurAdmin(senden), 'rot nur-admin', 'abziehen-ok')}${knopf('Abbrechen', () => p.invAuf({ art: 'inv-container', id: c.id }), 'leise-k')}`;
+}
+
+export const INVENTAR_EINBLENDUNGEN = { 'inv-abziehen': abziehenSheet, 'inv-container': containerSheet, 'inv-neu': anlegenSheet, 'inv-zuordnen': zuordnenSheet, 'inv-vorschau': vorschauSheet };
 export const INV_BREIT = ['inv-vorschau'];
 
 export const INV_CSS = `
@@ -219,6 +239,7 @@ export const INV_CSS = `
 .inv-gross { font-size: 20px; } .inv-riesig { font-size: 18px; font-weight: 600; color: var(--ink); }
 .inv-unterzeile { padding: 0 4px 6px; } .inv-p { padding: 6px 4px; }
 .inv-filter .leise { font-size: 11px; } .inv-filter button { flex: 1 1 auto; min-width: 0; padding: 7px 4px; }
+.inv-ab-g { flex-wrap: wrap; gap: 6px; }
 .inv-c { text-align: left; } .inv-c-t { flex: 1; min-width: 0; } .inv-c .badge { margin-left: 6px; } .inv-zahl { white-space: nowrap; }
 .inv-g { min-width: 0; flex: 1; }
 .inv-st { font-size: 12px; padding: 3px 10px !important; border-radius: 12px !important; white-space: nowrap; background: rgba(120,120,128,.18) !important; flex: none; }

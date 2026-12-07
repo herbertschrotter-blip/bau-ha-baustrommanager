@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.8.211] – 2026-12-07
+
+- Neu (Etappe L5, Mockup `mockups/einsatz.html`): **Container abziehen** – Einstellungen › Container & Geräte › Inventar ›
+  Container › „Abziehen …“: jetzt oder zu Datum und Uhrzeit, je Gerät „mit dem Container“ oder „bleibt hier“ (wird frei).
+  Der Einsatz endet, der Container und seine Geräte verschwinden von der Baustelle in Home Assistant, nichts wird
+  gelöscht – sein Verbrauch bis zum Abziehen bleibt in Auswertung, Rangliste und Abrechnung.
+- Neu: **Hier anmelden** – ein Container aus dem Inventar ohne laufenden Einsatz (im Lager oder abgezogen) kommt über
+  das Formular „Container anmelden“ auf diese Baustelle: Nummer und Geschichte bleiben, neuer Einsatz mit Rolle.
+  Umziehen = dort abziehen, hier anmelden; Fremdcontainer wechseln die Baustelle nicht.
+
 ## [0.8.210] – 2026-12-07
 
 - Neu (Mockup `mockups/experte.html`, abgenommen 06.12.2026): **Expertenmodus** – eine nüchterne Ansicht für die Firma,

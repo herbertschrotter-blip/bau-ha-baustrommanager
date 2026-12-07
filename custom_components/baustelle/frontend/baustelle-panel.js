@@ -2235,6 +2235,8 @@ function containerSheet(p4, s4) {
       ${aktiv ? b2`<button class="zeile nur-admin" data-k="zuordnen-auf" @click=${p4.nurAdmin(() => hier ? p4.assistentAuf({ bid: hier.id, vorgabe: true }) : p4.invAuf({ art: "inv-zuordnen", id: c4.id, haengt: "konvektor" }))}><span class="blau">+ Gerät zuordnen</span>${hier ? b2`<span class="leise">Assistent</span>` : A}</button>` : A}</div>
     <div class="glas-panel liste inv-liste"><div class="gruppe">Geschichte</div>${c4.geschichte.slice().reverse().map((e6) => b2`<div class="zeile"><span>${ort(p4, e6)}</span><span class="leise">${e6.bis ? datum2(e6.von) + " – " + datum2(e6.bis) : "seit " + datum2(e6.von)}</span></div>`)}</div>
     ${aktiv && c4.einsatz && c4.einsatz.bereich_id ? b2`${knopf(benennenText(p4, c4), () => p4.invAuf({ art: "inv-vorschau", id: c4.id }), "amber", "pruefen")}${knopf("Rückgängig …", p4.nurAdmin(() => p4.invAuf({ art: "inv-vorschau", id: c4.id, rueck: true })), "nur-admin", "rueck")}` : A}
+    ${aktiv && c4.einsatz ? knopf("Abziehen …", p4.nurAdmin(() => p4.invAuf({ art: "inv-abziehen", id: c4.id, zurueck: s4 })), "nur-admin", "abziehen") : A}
+    ${aktiv && !c4.einsatz && c4.eigen && p4.d ? knopf(`Hier anmelden (${p4.d.titel}) …`, p4.nurAdmin(() => p4.containerAnmeldenAuf(c4, s4)), "amber nur-admin", "anmelden") : A}
     ${aktiv ? s4.sicher ? knopf(`${c4.name} wirklich ausscheiden`, p4.nurAdmin(() => p4.invSenden({ aktion: "container_status", container_id: c4.id, status: "ausgeschieden" }, "Ausgeschieden", true)), "rot nur-admin", "ausscheiden") : knopf("Ausscheiden …", p4.nurAdmin(() => {
     s4.sicher = true;
     p4.neuZeichnen();
@@ -2381,13 +2383,41 @@ function vorschauSheet(p4, s4) {
     ${knopf("Abbrechen", zu, "leise-k", "abbrechen")}`;
   return b2`${kopf7}${zahlen}${verweise}<div class="inv-inhalt">${tabelle}${B2.map((k2) => belegtKarte(p4, s4, k2))}</div>${!erg && V2.hinweis ? b2`<div class="leise inv-p">${V2.hinweis}</div>` : A}${ende}`;
 }
-var INVENTAR_EINBLENDUNGEN = { "inv-container": containerSheet, "inv-neu": anlegenSheet, "inv-zuordnen": zuordnenSheet, "inv-vorschau": vorschauSheet };
+function abziehenSheet(p4, s4) {
+  const I2 = p4.invDaten(), c4 = I2 && I2.container.find((x2) => x2.id === s4.id), z2 = () => p4.neuZeichnen();
+  if (!c4) return b2`${GRIFF}<div class="leer">lädt …</div>`;
+  s4.bleiben ||= [];
+  const jetzt = s4.wann !== "datum";
+  const senden = () => p4.invSenden({ aktion: "container_abziehen", container_id: c4.id, bis: jetzt ? null : s4.dt || null, bleiben: s4.bleiben }, `${c4.name} abgezogen – Verbrauch bis dahin bleibt in Auswertung und Abrechnung`, true);
+  return b2`${GRIFF}<h3>${c4.name} abziehen</h3><div class="leise inv-unterzeile">${c4.art_label} · verlässt ${ort(p4, c4.einsatz)}</div>
+    <div class="feld">Wann<div class="seg klein inv-seg">${[["jetzt", "Jetzt"], ["datum", "Datum und Uhrzeit"]].map(([k2, t5]) => b2`<button data-v=${k2} class=${(s4.wann || "jetzt") === k2 ? "on" : ""} @click=${() => {
+    s4.wann = k2;
+    z2();
+  }}>${t5}</button>`)}</div>
+      ${jetzt ? A : b2`<input type="datetime-local" data-f="bis" .value=${s4.dt || ""} @change=${(e6) => {
+    s4.dt = e6.target.value;
+  }}><div class="leise inv-p">Bis dahin zählt der Verbrauch noch für diese Baustelle.</div>`}</div>
+    <div class="glas-panel liste inv-liste"><div class="gruppe">Geräte</div>${c4.ausruestung.length ? c4.ausruestung.map((a3) => {
+    const bleibt = s4.bleiben.includes(a3.id);
+    return b2`<div class="zeile inv-ab-g"><div><b class="inv-id">${a3.name || a3.typ_label}</b><div class="leise">${a3.typ_label}</div></div><div class="seg klein">${[[false, "mit dem Container"], [true, "bleibt hier"]].map(([w2, t5]) => b2`<button class=${bleibt === w2 ? "on" : ""} @click=${() => {
+      s4.bleiben = w2 ? [...s4.bleiben, a3.id] : s4.bleiben.filter((x2) => x2 !== a3.id);
+      z2();
+    }}>${t5}</button>`)}</div></div>`;
+  }) : b2`<div class="leer">Keine Ausrüstung</div>`}</div>
+    <div class="glas-panel liste inv-liste"><div class="gruppe">Was passiert</div>
+      <div class="zeile"><span>Der Verbrauch bis zum Abziehen bleibt in Auswertung, Rangliste und Abrechnung.</span></div>
+      <div class="zeile"><span>Der Container wird hier nicht mehr geregelt; er und seine Geräte verschwinden von dieser Baustelle in Home Assistant.</span></div>
+      <div class="zeile"><span>Geräte „mit dem Container“ reisen mit, die anderen werden frei. Nichts wird gelöscht – Namen, Statistik und Geschichte bleiben.</span></div></div>
+    ${knopf(`${c4.name} abziehen`, p4.nurAdmin(senden), "rot nur-admin", "abziehen-ok")}${knopf("Abbrechen", () => p4.invAuf({ art: "inv-container", id: c4.id }), "leise-k")}`;
+}
+var INVENTAR_EINBLENDUNGEN = { "inv-abziehen": abziehenSheet, "inv-container": containerSheet, "inv-neu": anlegenSheet, "inv-zuordnen": zuordnenSheet, "inv-vorschau": vorschauSheet };
 var INV_BREIT = ["inv-vorschau"];
 var INV_CSS = `
 .inv-id { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; letter-spacing: .2px; overflow-wrap: anywhere; }
 .inv-gross { font-size: 20px; } .inv-riesig { font-size: 18px; font-weight: 600; color: var(--ink); }
 .inv-unterzeile { padding: 0 4px 6px; } .inv-p { padding: 6px 4px; }
 .inv-filter .leise { font-size: 11px; } .inv-filter button { flex: 1 1 auto; min-width: 0; padding: 7px 4px; }
+.inv-ab-g { flex-wrap: wrap; gap: 6px; }
 .inv-c { text-align: left; } .inv-c-t { flex: 1; min-width: 0; } .inv-c .badge { margin-left: 6px; } .inv-zahl { white-space: nowrap; }
 .inv-g { min-width: 0; flex: 1; }
 .inv-st { font-size: 12px; padding: 3px 10px !important; border-radius: 12px !important; white-space: nowrap; background: rgba(120,120,128,.18) !important; flex: none; }
@@ -4981,12 +5011,13 @@ function containerNeu(p4, s4) {
     }}>+</button></span>`,
     "nummer"
   ) : zeile4("Nummer", "vergibt die Integration: die nächste dieser Firma auf der Baustelle", b2`<b class="inv-id">${V2 && V2.nummer_text || "–"}</b>`, "nummer");
-  return b2`${GRIFF9}<div class="block-kopf ga-kopf"><h3>+ Container</h3><span class="leise">${f3.ohneInventar ? "nur auf der Seite – ohne Inventar" : "auf der Seite und im Inventar"}</span></div>
+  const anmelden = !!f3.container_id;
+  return b2`${GRIFF9}<div class="block-kopf ga-kopf"><h3>${anmelden ? "Container anmelden" : "+ Container"}</h3><span class="leise">${anmelden ? "aus dem Inventar – Nummer und Geschichte bleiben" : f3.ohneInventar ? "nur auf der Seite – ohne Inventar" : "auf der Seite und im Inventar"}</span></div>
     <div class="glas-panel liste ga-l">
-      ${zeile4("Art", null, seg2([["container", "Container"], ["schacht", "Pumpenschacht"]], f3.schacht ? "schacht" : "container", (v2) => {
+      ${anmelden ? zeile4("Container", "aus dem Inventar", b2`<b class="inv-id">${V2 && V2.nummer_text || "…"}</b>`, "container") : zeile4("Art", null, seg2([["container", "Container"], ["schacht", "Pumpenschacht"]], f3.schacht ? "schacht" : "container", (v2) => {
     f3.schacht = v2 === "schacht";
   }), "art")}
-      ${f3.schacht ? A : zeile4("Gehört", "eigen = Nummer der Baustelle; fremd = Kürzel und Nummer der Firma", seg2([["eigen", "eigen"], ["fremd", "fremd"]], f3.eigen ? "eigen" : "fremd", (v2) => {
+      ${f3.schacht || anmelden ? A : zeile4("Gehört", "eigen = Nummer der Baustelle; fremd = Kürzel und Nummer der Firma", seg2([["eigen", "eigen"], ["fremd", "fremd"]], f3.eigen ? "eigen" : "fremd", (v2) => {
     f3.eigen = v2 === "eigen";
     f3.nr = null;
   }), "gehoert")}
@@ -5001,8 +5032,8 @@ function containerNeu(p4, s4) {
     f3.kuerzel = e6.target.value;
     z2();
   }}>`, "kuerzel") : A}
-      ${nummer}
-      ${f3.schacht || f3.ohneInventar ? A : zeile4("Verwendung", "Kürzel im Namen", b2`<select data-f="art" @change=${(e6) => {
+      ${anmelden ? A : nummer}
+      ${f3.schacht || f3.ohneInventar ? A : zeile4(anmelden ? "Rolle auf dieser Baustelle" : "Verwendung", "Kürzel im Namen", b2`<select data-f="art" @change=${(e6) => {
     f3.art = e6.target.value;
     z2();
   }}>${Object.entries(I2 && I2.arten || { [f3.art]: f3.art }).map(([k2, t5]) => b2`<option value=${k2} ?selected=${f3.art === k2}>${t5} · ${k2}</option>`)}</select>`, "verwendung")}
@@ -7650,7 +7681,7 @@ function einblendungen(s4) {
   return s4;
 }
 var STATISCH = "/baustelle_static";
-var SEITE_VERSION = "0.8.210";
+var SEITE_VERSION = "0.8.211";
 var LIT_SHEETS = ["melden", "leistung", "heizzeit-c", "bedarf", "termin", "lernen", "hz", "heizplan", "az", "ausnahme", "az-neu", ...Object.keys(BAUSTELLE_EINBLENDUNGEN), ...Object.keys(EINRICHTUNG_EINBLENDUNGEN), "np-plug", ...Object.keys(INVENTAR_EINBLENDUNGEN), ...Object.keys(ASSISTENT_EINBLENDUNGEN), ...Object.keys(GERAETE_EINBLENDUNGEN), ...Object.keys(HEIZPERIODE_EINBLENDUNGEN), "kk-katalog", ...Object.keys(UEBERSICHT_EINBLENDUNGEN), "aw-detail", "aw-einstellen"];
 var BaustellePanel = class extends i4 {
   static styles = [r(CSS), r(GLAS_CSS), r(INV_CSS), r(ASSISTENT_CSS), r(CS_CSS), r(WAHL_CSS), r(GERAETE_CSS), r(HEIZPERIODE_CSS), r(GRUNDLAGEN_CSS), r(VERLAUF_DETAIL_CSS), r(BASELINE_CSS), r(WISCHEN_CSS), r(START_STIL), r(EXPERTE_CSS)];
@@ -9132,10 +9163,16 @@ var BaustellePanel = class extends i4 {
     this.s.sheet = { art: "container-neu", form: this.containerForm(), zurueck };
     return this.neuZeichnen();
   }
+  /* Etappe L: Container aus dem Inventar (im Lager oder abgezogen) auf dieser Baustelle anmelden – dasselbe Formular, Nummer bleibt */
+  containerAnmeldenAuf(c4, zurueck = null) {
+    this.s.sheet = { art: "container-neu", form: { ...this.containerForm(), art: c4.art, container_id: c4.id, name: c4.art_label || "" }, zurueck };
+    return this.neuZeichnen();
+  }
   containerFelder(f3) {
     return {
       schacht: !!f3.schacht,
       eigen: !!f3.eigen,
+      ...f3.container_id ? { container_id: f3.container_id } : {},
       ...f3.schacht ? {} : { art: f3.art },
       ...!f3.schacht && f3.ohneInventar ? { ohne_inventar: true } : {},
       ...!f3.schacht && f3.eigen && f3.nr ? { nr: f3.nr } : {},

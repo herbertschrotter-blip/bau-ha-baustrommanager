@@ -139,3 +139,51 @@ async def test_expertenmodus_global(hass: HomeAssistant, baustelle, hass_ws_clie
     await ws.send_json({"id": 4, "type": "baustelle/global_setzen", "experte": False})
     antwort = await ws.receive_json()
     assert not antwort["success"] and antwort["error"]["code"] == "unauthorized"
+
+
+async def test_abziehen_und_wieder_anmelden(hass: HomeAssistant, baustelle, hass_ws_client) -> None:
+    """Abziehen: Einsatz endet (Grund „abgezogen“), ein Gerät bleibt frei, der Bereich verschwindet in HA, der Verbrauch
+    zählt weiter; Anmelden: derselbe Container bekommt auf der Baustelle einen neuen Einsatz mit Rolle, Nummer bleibt."""
+    await hass.async_block_till_done()
+    await _vorbereiten(hass, baustelle)
+    db = hass.data[DATA_DB]
+
+    def zweites_geraet(v):
+        v.execute(insert(s.ausruestung).values(id="a-2", typ="TEMP", status="aktiv", angelegt=T0 - timedelta(days=30)))
+        v.execute(insert(s.ausruestung_einsatz).values(ausruestung_id="a-2", von=T0 - timedelta(days=30), container_id="c-2"))
+    await db.async_ausfuehren(zweites_geraet)
+    ws = await hass_ws_client(hass)
+    bis = dt_util.as_local(T0 + timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M")   # wie datetime-local der Seite: ohne Zone
+    await ws.send_json({"id": 1, "type": "baustelle/inventar_aendern", "aktion": "container_abziehen", "container_id": "c-2",
+                        "bis": bis, "bleiben": ["a-2"]})
+    antwort = await ws.receive_json()
+    assert antwort["success"], antwort
+    await hass.async_block_till_done()
+    assert C2 not in baustelle.subentries and HK2 not in baustelle.subentries
+
+    def lesen(v):
+        return (v.execute(select(s.container_einsatz).where(s.container_einsatz.c.container_id == "c-2")).all(),
+                {r.ausruestung_id: r for r in v.execute(select(s.ausruestung_einsatz))})
+    ce, ae = await db.async_ausfuehren(lesen)
+    assert len(ce) == 1 and ce[0].grund_ende == "abgezogen"
+    assert dt_util.as_utc(ce[0].bis if ce[0].bis.tzinfo else ce[0].bis.replace(tzinfo=dt_util.UTC)) == T0 + timedelta(minutes=10)
+    assert ae["a-2"].bis is not None and ae["a-1"].bis is None and ae["a-1"].geraet_id is None   # bleibt hier / reist mit
+    st = baustelle.runtime_data
+    assert C2 in st.abgezogen
+    # zweites Abziehen: kein laufender Einsatz
+    await ws.send_json({"id": 2, "type": "baustelle/inventar_aendern", "aktion": "container_abziehen", "container_id": "c-2"})
+    assert not (await ws.receive_json())["success"]
+
+    # wieder anmelden (dieselbe Baustelle, neue Rolle)
+    await ws.send_json({"id": 3, "type": "baustelle/container_vorschau", "entry_id": baustelle.entry_id, "art": "SAN", "container_id": "c-2"})
+    v = (await ws.receive_json())["result"]
+    assert not v["belegt"] and v["nummer"] == 2
+    await ws.send_json({"id": 4, "type": "baustelle/container_neu", "entry_id": baustelle.entry_id, "art": "SAN", "container_id": "c-2", "name": "Sanitär"})
+    antwort = await ws.receive_json()
+    assert antwort["success"] and antwort["result"]["container_id"] == "c-2", antwort
+    await hass.async_block_till_done()
+    ce, _ae = await db.async_ausfuehren(lesen)
+    assert len(ce) == 2 and [e.rolle for e in sorted(ce, key=lambda e: e.von)] == ["MAN", "SAN"] and sum(e.bis is None for e in ce) == 1
+    # noch einmal anmelden geht nicht (steht schon auf der Baustelle)
+    await ws.send_json({"id": 5, "type": "baustelle/container_neu", "entry_id": baustelle.entry_id, "art": "SAN", "container_id": "c-2", "name": "Sanitär 2"})
+    assert not (await ws.receive_json())["success"]

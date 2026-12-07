@@ -128,9 +128,9 @@ Inventar hängt nur in einer Richtung daran. Ziel: ein Besitzer je Eigenschaft, 
 
 Bauplan `docs/bauplan-einsatz.md`. Anlass: Container 004 wurde gelöscht, sein Verbrauch fehlt in Auswertung und Abrechnung.
 
-- [ ] **L1** Mockup: abziehen, anmelden, umziehen, Geschichte, Rangliste/Abrechnung mit abgezogenem Container, Umstellung
+- [x] **L1** Mockup: abziehen, anmelden, umziehen, Geschichte, Rangliste/Abrechnung mit abgezogenem Container, Umstellung
 - [ ] **L2** Regeln: Namen `C-/P-/T-/K-/H-NNN`, Zeiträume und Verbrauch je Einsatz (`logik/einsatz.py`)
-- [ ] **L3** Datenbank Aufbau 10 (Rolle je Einsatz, Statistik-IDs je Geräte-Einsatz, `ausruestung.nr`, `bereich.bis`)
-- [ ] **L4** Rechnung über Einsätze: Auswertung, Rangliste, Abrechnung, CSV
-- [ ] **L5** Abläufe: Abziehen, Anmelden, Umziehen, Tauschen, Abgleich bei Löschen in HA
+- [x] **L3** (0.8.209) Datenbank Aufbau 12 (Rolle je Einsatz, Statistik-IDs je Geräte-Einsatz, `ausruestung.nr`, `bereich.bis`)
+- [x] **L4** (0.8.209) Rechnung über Einsätze: Auswertung, Rangliste, Abrechnung, CSV; in HA gelöschter Container endet mit dem letzten Verbrauch (004: 30.11. 07:09)
+- [x] **L5** (0.8.211) Abläufe: Abziehen, Anmelden (Umziehen = beides); offen: Gerät tauschen/umstecken, Rolle ändern ohne Neuanlage
 - [ ] **L6** Umstellung mit Herbert: 004 nachtragen, Bestand umbenennen

@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable
 import functools
 import logging
 import time
+from datetime import timedelta
 from typing import Any
 
 import voluptuous as vol
@@ -19,7 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er, label_registry as lr
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import CONF_BEREICH, DOMAIN, SUB_GERAET
 from .db import DATA_DB
 from .db import inventar as db_inventar
 from .abgleich import nicht_in_ha
@@ -40,7 +41,7 @@ DATA_NAMEN = f"{DOMAIN}_namen"   # Zwischenspeicher der Namen für `baustelle/st
 NAMEN_GUELTIG = 60.0   # Sekunden; Änderungen am Inventar (Anlegen, Zuordnen, Umbenennen) verwerfen ihn sofort
 
 AKTIONEN = ("container_anlegen", "container_status", "ausruestung_status", "firma_kuerzel", "ausruestung_zuordnen",
-            "ausruestung_entfernen")
+            "ausruestung_entfernen", "container_abziehen")
 
 
 def _db(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
@@ -104,6 +105,8 @@ async def ws_inventar(hass: HomeAssistant, connection: websocket_api.ActiveConne
     vol.Optional("device_id"): str,
     vol.Optional("typ"): vol.In(list(GERAETE)),
     vol.Optional("haengt"): vol.In(list(HAENGT)),
+    vol.Optional("bis"): vol.Any(None, str),          # Etappe L: Abziehen zum Zeitpunkt (ISO), leer = jetzt
+    vol.Optional("bleiben"): [str],                   # Etappe L: Ausrüstung, die auf der Baustelle bleibt (wird frei)
 })
 @websocket_api.async_response
 @verwirft_namen
@@ -154,6 +157,11 @@ async def ws_inventar_aendern(hass: HomeAssistant, connection: websocket_api.Act
     elif aktion in ("ausruestung_zuordnen", "ausruestung_entfernen"):
         await _ausruestung(hass, connection, msg, db)
         return
+    elif aktion == "container_abziehen":
+        if fehlt("container_id"):
+            return
+        await _abziehen(hass, connection, msg, db)
+        return
     elif aktion == "container_status":
         if fehlt("container_id", "status"):
             return
@@ -185,6 +193,43 @@ async def ws_inventar_aendern(hass: HomeAssistant, connection: websocket_api.Act
     if aktion == "ausruestung_status" and (roh := await db.async_ausfuehren(db_inventar.lesen)) is not None:
         status_uebernehmen(hass, roh, msg["ausruestung_id"], msg["status"])   # BSM-031.08: verliehen/defekt = Automatik lässt aus
     connection.send_result(msg["id"], ergebnis if isinstance(ergebnis, dict) else {"ok": True})
+
+
+async def _abziehen(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any], db: Any) -> None:
+    """Etappe L (docs/bauplan-einsatz.md §5): Container verlässt die Baustelle. Erst die Datenbank (Einsatz endet,
+    Ausrüstung bleibt oder reist mit), dann in HA den Bereich samt seiner Geräte entfernen – einmal neu laden. Der
+    Verbrauch bis zum Abziehen bleibt in Auswertung und Abrechnung (abgezogene Container, db/stammdaten.abgezogene)."""
+    from .assistent import _neu_laden  # noqa: PLC0415 – Assistent ↔ Inventar (Kreis beim Import)
+
+    try:
+        bis = dt_util.parse_datetime(msg["bis"]) if msg.get("bis") else dt_util.utcnow()
+    except ValueError:
+        bis = None
+    if bis is not None and bis.tzinfo is None:   # die Seite schickt Datum und Uhrzeit ohne Zone (datetime-local): Ortszeit
+        bis = bis.replace(tzinfo=dt_util.get_default_time_zone())
+    if bis is None or bis > dt_util.utcnow() + timedelta(minutes=5):
+        connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, "Zeitpunkt des Abziehens: jetzt oder in der Vergangenheit")
+        return
+    ergebnis = await db.async_ausfuehren(lambda v: db_inventar.container_abziehen(v, msg["container_id"], dt_util.as_utc(bis), msg.get("bleiben") or []))
+    if not ergebnis:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, db.fehler or "Container ohne laufenden Einsatz")
+        return
+    entry = hass.config_entries.async_get_entry(ergebnis["baustelle_id"])
+    st = getattr(entry, "runtime_data", None) if entry is not None and entry.domain == DOMAIN else None
+    bid = ergebnis["bereich_id"]
+    if st is not None and bid and bid in entry.subentries:
+        name = entry.subentries[bid].title
+        st.neu_laden_folgt = True
+        try:
+            for sub in [x for x in entry.subentries.values() if x.subentry_type == SUB_GERAET and x.data.get(CONF_BEREICH) == bid]:
+                hass.config_entries.async_remove_subentry(entry, sub.subentry_id)
+            hass.config_entries.async_remove_subentry(entry, bid)
+        finally:
+            st = await _neu_laden(hass, entry.entry_id)
+        if st is not None:
+            st.protokoll("einstellung", None, f"{name} abgezogen ({dt_util.as_local(bis):%d.%m.%Y %H:%M}) – Verbrauch bis dahin bleibt in "
+                                              "Auswertung und Abrechnung")
+    connection.send_result(msg["id"], {"ok": True, **ergebnis})
 
 
 async def _ausruestung(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any], db: Any) -> None:

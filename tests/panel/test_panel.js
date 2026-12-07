@@ -2567,6 +2567,21 @@ const plusTageT = (iso, n) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTC
   const mockup = path.join(__dirname, '..', '..', 'mockups', 'glas.html');
   erwarte('Master-Mockup aktuell (node mockups/quelle/glas.js)', fs.existsSync(mockup) && fs.readFileSync(mockup, 'utf8').includes(quelle.replace(/<\/script/gi, '<\\/script').trim()));
   if (process.env.BAUSTELLE_AUFRUFE) fs.writeFileSync(process.env.BAUSTELLE_AUFRUFE, JSON.stringify(alleAufrufe, null, 1));
+  /* Etappe L: Container abziehen (Zeitpunkt, Geräte mit oder bleiben) und wieder anmelden (Mockup einsatz.html) */
+  if (REFERENZ) {
+    panel.s.sheet = null; panel.invNeu(); panel.invAuf({ art: 'inv-container', id: 'c1' }); await ruhe(30);
+    await klick('.sheet [data-k="abziehen"]', 20);
+    erwarte('Abziehen: Einblendung mit Zeitpunkt, Geräten und „Was passiert“', panel.s.sheet.art === 'inv-abziehen' && /Was passiert/.test(ui.innerHTML) && litEls('.sheet .inv-ab-g').length >= 2);
+    litEls('.sheet .inv-ab-g').find(z => z.textContent.includes('001_C_TEMP_POL')).querySelectorAll('.seg button')[1].dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); await ruhe();
+    await klick('.sheet [data-k="abziehen-ok"]', 30);
+    erwarte('Abziehen: container_abziehen jetzt, der Fühler bleibt hier', aufrufe.some(m => m.type === 'baustelle/inventar_aendern' && m.aktion === 'container_abziehen' && m.container_id === 'c1' && m.bis === null && JSON.stringify(m.bleiben) === '["a2"]'));
+    panel.invNeu(); panel.invAuf({ art: 'inv-container', id: 'c1' }); await ruhe(30);
+    erwarte('Abgezogen: kein „Abziehen …“ mehr, dafür „Hier anmelden …“', !litEl('.sheet [data-k="abziehen"]') && !!litEl('.sheet [data-k="anmelden"]'));
+    await klick('.sheet [data-k="anmelden"]', 30);
+    erwarte('Anmelden: Formular „Container anmelden“ mit Container aus dem Inventar', panel.s.sheet.art === 'container-neu' && /Container anmelden/.test(ui.innerHTML) && panel.s.sheet.form.container_id === 'c1'
+      && aufrufe.some(m => m.type === 'baustelle/container_vorschau' && m.container_id === 'c1'));
+    panel.s.sheet = null; await ruhe();
+  }
   /* Expertenmodus (Mockup experte.html, abgenommen 06.12.2026): einmal global für die Integration, Dashboard je Benutzer */
   {
     const bereiche = panel.d.bereiche.filter(b => !b.pumpe);
