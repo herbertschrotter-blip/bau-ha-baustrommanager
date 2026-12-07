@@ -24,9 +24,9 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       # Bauwerkzeug und Test-DOM der Seite (esbuild, happy-dom, puppeteer-core) – vor der Integration, deren Abgleich den Panel-Test startet
