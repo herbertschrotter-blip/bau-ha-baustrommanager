@@ -2594,8 +2594,11 @@ const plusTageT = (iso, n) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTC
     pruefe('Expertenmodus Dashboard');
     panel.dashAendern(L => { L.unshift({ id: 'k-heizzeit', g: 'S' }); }); await ruhe();
     erwarte('Dashboard: Kachel hinzu, beim Benutzer gespeichert', panel.shadowRoot.querySelectorAll('.ex-dw').length === 11 && alleAufrufe.some(a => a.type === 'frontend/set_user_data' && a.key === 'baustelle_dashboard' && a.value.length === 11));
+    panel.dashAendern(L => { L.push({ id: 'd-kw', g: 'M' }, { id: 'd-ereignisse', g: 'M' }, { id: 'd-firmen', g: 'M' }); }); await ruhe(20);
+    erwarte('Dashboard: Kacheln Leistung je Container, Ereignisse je Stunde, Kosten je Firma', panel.shadowRoot.querySelectorAll('.ex-dw').length === 14 && /Leistung je Container jetzt/.test(ui.innerHTML) && /Ereignisse heute je Stunde/.test(ui.innerHTML) && /Kosten je Firma/.test(ui.innerHTML));
+    pruefe('Expertenmodus Dashboard mit allen Diagrammen');
     panel.gehe('ex-leitstand'); await ruhe();
-    erwarte('Leitstand: eine Zeile je Container', panel.shadowRoot.querySelectorAll('.ex-tab table')[0].querySelectorAll('tbody tr').length === bereiche.length);
+    erwarte('Leitstand: eine Zeile je Container, dazu Leistung je Container und Ereignisse je Stunde', panel.shadowRoot.querySelectorAll('.ex-tab table')[0].querySelectorAll('tbody tr').length === bereiche.length && /Leistung je Container/.test(ui.innerHTML) && /Ereignisse heute/.test(ui.innerHTML));
     pruefe('Expertenmodus Leitstand');
     panel.s.evGruppe = 'app'; panel.gehe('einst'); await ruhe();
     erwarte('Einstellungen › Ansicht im Expertenmodus: Schalter „Expertenmodus“ (für alle, nur Admins)', /Darstellung der Integration/.test(ui.innerHTML) && /Expertenmodus/.test(ui.innerHTML));

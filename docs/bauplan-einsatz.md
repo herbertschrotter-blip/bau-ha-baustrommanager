@@ -125,8 +125,16 @@ Entschieden (Herbert 06.12.2026):
   Minutenwerten der Datenbank beim Nachtragen).
 - **Pumpenschächte** bleiben vorerst ohne Inventar (wie 08.10.2026); Pumpen-Plugs bekommen eine P-Nummer.
 
-Offen:
+Offen (vor .02 Namen und .06 Umstellung, Herbert entscheidet – Stand 07.12.2026 nachts):
 - **Fremdcontainer:** bleiben je Baustelle (`C-STRA-01`) und scheiden beim Abziehen aus – wie im Inventar-Bauplan.
+- **Heizkörper (`H-NNN`):** Heute ist ein Heizkörper kein eigener Inventar-Eintrag, sondern hängt am Plug (Name aus dem Plug,
+  `002-01_C_HZ_MAN_Konvektor01`). Bekommt jeder Heizkörper eine eigene Nummer (eigener Inventar-Eintrag, wandert unabhängig
+  vom Plug – Aufkleber am Heizkörper) oder heißt er nach seinem Plug (`P-017 · Konvektor`)?
+- **Messwerte:** `sensor.p_017_leistung`, `sensor.p_017_energie`, `sensor.t_008_temperatur` … – Endungen wie bisher
+  (§4 Inventar-Bauplan)?
+- **Umstellung:** Die neuen Regeln lassen auf der Seite sofort an allen Containern „⚠ weichen ab“ erscheinen. Umstellen mit
+  der vorhandenen Vorschau, Container für Container, oder alles in einem Schritt nach einer Sicherung?
+- **Gerät tauschen/umstecken und Rolle ändern** ohne Abziehen (L5, noch offen): Knöpfe am Gerät bzw. am Container.
 - **Mockup** `mockups/einsatz.html` (L1) zur Abnahme bei Herbert.
 - **Geräte ohne Schalter** (Fühler, Kontakte) erkennt die Integration über das HA-Gerät; ihre `statistik_ids` sind leer
   (kein Verbrauch).

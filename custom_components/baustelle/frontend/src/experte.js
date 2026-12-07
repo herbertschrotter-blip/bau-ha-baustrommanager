@@ -5,6 +5,8 @@
 // mit nüchternem Stil (EXPERTE_CSS überschreibt Glas, Himmel und Rundungen). Die Seite rechnet nichts Fachliches: Zahlen
 // kommen wie bisher aus `baustelle/struktur` und `baustelle/auswertung`.
 import { html, nothing } from 'lit';
+import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { balken, kkBalken } from './diagramme.js';
 import { de, zahl } from './hilfen.js';
 import { einstellungsGruppen, EINST_ABSCHNITTE } from './ansichten/einstellungen.js';
 import { leistungHeute, temperaturen, rangListe, abrechnung as abrechnungBlock } from './ansichten/auswertung.js';
@@ -15,14 +17,15 @@ export const KATALOG = [
   ['Kennzahlen', [['k-leistung', 'Leistung jetzt', 'S'], ['k-verbrauch', 'Verbrauch im Zeitraum', 'S'], ['k-kosten', 'Kosten im Zeitraum', 'S'], ['k-gespart', 'Gespart durch Automatik', 'S'],
     ['k-heizzeit', 'Heizzeit im Zeitraum', 'S'], ['k-heizen', 'Container heizen jetzt', 'S'], ['k-warn', 'Offene Warnungen', 'S'], ['k-aussen', 'Außentemperatur', 'S'],
     ['k-erreichbar', 'Geräte erreichbar', 'S'], ['k-innen', 'Ø Innentemperatur', 'S']]],
-  ['Diagramme', [['d-leistung', 'Leistung heute', 'M'], ['d-temp', 'Temperaturen', 'M'], ['d-tage', 'Verbrauch und Wetter', 'L'], ['d-anteil', 'Wer verbraucht was', 'M'], ['d-abrechnung', 'Abrechnung nach Firma', 'M']]],
+  ['Diagramme', [['d-leistung', 'Leistung heute', 'M'], ['d-temp', 'Temperaturen', 'M'], ['d-tage', 'Verbrauch und Wetter', 'L'], ['d-anteil', 'Wer verbraucht was', 'M'], ['d-abrechnung', 'Abrechnung nach Firma', 'M'],
+    ['d-kw', 'Leistung je Container jetzt', 'M'], ['d-ereignisse', 'Ereignisse heute je Stunde', 'M'], ['d-firmen', 'Kosten je Firma', 'M']]],
   ['Listen', [['l-container', 'Container jetzt', 'L'], ['l-warn', 'Offene Warnungen', 'M'], ['l-ereignisse', 'Letzte Ereignisse', 'M']]],
 ];
 const KAT = Object.fromEntries(KATALOG.flatMap(([, L]) => L.map(([id, t, g]) => [id, { t, g }])));
 export const dashStandard = () => DASH_STANDARD.map(id => ({ id, g: KAT[id].g }));
 const DASH_STANDARD = ['k-leistung', 'k-verbrauch', 'k-kosten', 'k-gespart', 'd-leistung', 'd-temp', 'l-container', 'd-tage', 'd-anteil', 'l-warn'];
 const ZR = [['Tag', 'Heute'], ['Woche', 'Woche'], ['Monat', 'Monat'], ['Jahr', 'Jahr'], ['Heizperiode', 'Heizperiode']];
-const OHNE_ZR = ['k-leistung', 'k-heizen', 'k-warn', 'k-aussen', 'k-erreichbar', 'k-innen', 'd-leistung', 'd-temp', 'l-container', 'l-warn', 'l-ereignisse'];
+const OHNE_ZR = ['d-kw', 'd-ereignisse', 'k-leistung', 'k-heizen', 'k-warn', 'k-aussen', 'k-erreichbar', 'k-innen', 'd-leistung', 'd-temp', 'l-container', 'l-warn', 'l-ereignisse'];
 
 const lz = p => (p.d && p.d.r && p.d.r.laufzeit) || {};
 const eur = x => zahl(x) ? `${de(x, 2)} €` : '–';
@@ -52,11 +55,26 @@ function kachelInhalt(p, id, A) {
     case 'd-tage': return html`<div class="glas-panel block">${wetterDiagramm(p)}</div>`;
     case 'd-anteil': return html`<div class="glas-panel block">${rangListe(p, A)}</div>`;
     case 'd-abrechnung': return abrechnungBlock(p, p.s.exZr || 'Monat');
+    case 'd-kw': return kwBalken(p, C);
+    case 'd-ereignisse': return ereignisStunden(p);
+    case 'd-firmen': { const a = p.abDaten(p.s.exZr || 'Monat', 'diese', p.d, 0), F = a && a.firmen;
+      return !F ? html`<div class="leer">lädt …</div>` : F.length ? html`<div class="ex-hb">${unsafeHTML(kkBalken(F.map(f => [f.firma, f.eur || 0, `${de(f.eur || 0, 2)} € · ${de(f.kwh || 0, 0)} kWh`])))}</div>` : html`<div class="leer">Noch kein Verbrauch</div>`; }
     case 'l-container': return containerTabelle(p, C);
     case 'l-warn': return warnTabelle(p);
     case 'l-ereignisse': return ereignisTabelle(p, 8);
     default: return nothing;
   }
+}
+
+/* ---------- Diagramme des Leitstands (Mockup: Leistung je Container, Ereignisse je Stunde) ---------- */
+function kwBalken(p, C) {
+  return C.length ? html`<div class="ex-hb">${unsafeHTML(kkBalken(C.map(b => [b.name, b.kw || 0, zahl(b.kw) ? `${de(b.kw, 1)} kW` : '–'])))}</div>` : html`<div class="leer">Keine Container</div>`;
+}
+/* Ereignisse der letzten Protokollzeilen von heute je Stunde (nur gezählt, was die Integration ins Protokoll schreibt) */
+function ereignisStunden(p) {
+  const heute = String(p_lokal(new Date().toISOString())).slice(0, 10), n = Array(24).fill(0);
+  for (const [t] of lz(p).protokoll || []) { const l = String(p_lokal(t)); if (l.slice(0, 10) === heute) n[+l.slice(11, 13)] += 1; }
+  return html`<div class="chart-wrap">${unsafeHTML(balken('ex-ereignisse', n, n.map((_, h) => h % 6 ? '' : String(h).padStart(2, '0')), 'Ereignisse', 0))}</div><div class="leise">letzte Einträge des Protokolls · Zahl je Stunde</div>`;
 }
 
 /* ---------- Tabellen (Leitstand) ---------- */
@@ -84,6 +102,7 @@ export function leitstandVorlage(p) {
   return html`${kopf(p, 'Betrieb', 'Leitstand', html`<button class="knopf" @click=${() => p.gehe('uebersicht')}>Karten-Ansicht</button>`)}
     <div class="ex-kpis">${['k-leistung', 'k-heizen', 'k-warn', 'k-aussen', 'k-erreichbar', 'k-innen'].map(id => html`<div class="ex-kpi"><span>${KAT[id].t}</span>${kachelInhalt(p, id, null)}</div>`)}</div>
     ${karte('Container', `${C.length} · Zeile antippen öffnet den Container`, containerTabelle(p, C))}
+    <div class="ex-zwei">${karte('Leistung je Container', 'jetzt', kwBalken(p, C))}${karte('Ereignisse heute', 'je Stunde', html`<div class="ex-dw-in">${ereignisStunden(p)}</div>`)}</div>
     ${karte('Offene Warnungen', String((p.d.warnungen || []).length), warnTabelle(p))}
     ${karte('Letzte Ereignisse', 'heute', ereignisTabelle(p, 12), html`<button class="knopf" @click=${() => p.gehe('verlauf')}>Alle ›</button>`)}`;
 }
@@ -208,6 +227,8 @@ export const EXPERTE_CSS = `
 .ex-tab th { text-align: left; font-weight: 600; font-size: 12px; color: var(--ink2); padding: 6px 10px; border-bottom: 1px solid var(--panel-rand); white-space: nowrap; }
 .ex-tab td { padding: 6px 10px; border-bottom: 1px solid var(--panel-rand); white-space: nowrap; } .ex-tab .n { text-align: right; font-variant-numeric: tabular-nums; }
 .ex-tab tbody tr { cursor: pointer; } .ex-tab tbody tr:hover td { background: var(--ex-bg2); } .ex-tab tr:focus-visible { outline: 2px solid var(--ex-prim); }
+.ex-zwei { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.ex-hb { padding: 8px 12px; display: grid; gap: 4px; }
 .ex-mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
 .ex-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 12px; margin-bottom: 12px; }
 .ex-seg { display: inline-flex; border: 1px solid var(--panel-rand); border-radius: 4px; overflow: hidden; } .ex-seg button { padding: 3px 9px; } .ex-seg button.on { background: var(--ex-bg2); font-weight: 600; }
@@ -224,7 +245,7 @@ export const EXPERTE_CSS = `
 .ex-dw-in { padding: 6px 8px 8px; flex: 1; min-width: 0; } .ex-dw-in > .glas-panel { border: 0 !important; margin: 0 !important; }
 .wurzel.ex .sheet.ex-sheet { left: auto !important; right: 0 !important; top: 46px !important; bottom: 24px !important; width: min(460px, 100%) !important; max-height: none !important;
   border-radius: 0 !important; transform: translateX(100%); } .wurzel.ex .sheet.ex-sheet.an { transform: none; }
-@container (max-width: 1100px) { .ex-dw.g-S { grid-column: span 6; } .ex-dw.g-M { grid-column: span 12; } }
+@container (max-width: 1100px) { .ex-dw.g-S { grid-column: span 6; } .ex-dw.g-M { grid-column: span 12; } .ex-zwei { grid-template-columns: 1fr; } }
 @container (max-width: 760px) {
   .ex-menue { display: inline-block; } .ex-suche, .ex-bs, .ex-pill:not(:first-child) { display: none; } .ex-marke span { display: none; }
   .ex-mitte { grid-template-columns: minmax(0, 1fr); position: relative; }

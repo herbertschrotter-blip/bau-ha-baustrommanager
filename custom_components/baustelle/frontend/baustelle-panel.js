@@ -6261,14 +6261,23 @@ var KATALOG = [
     ["k-erreichbar", "Geräte erreichbar", "S"],
     ["k-innen", "Ø Innentemperatur", "S"]
   ]],
-  ["Diagramme", [["d-leistung", "Leistung heute", "M"], ["d-temp", "Temperaturen", "M"], ["d-tage", "Verbrauch und Wetter", "L"], ["d-anteil", "Wer verbraucht was", "M"], ["d-abrechnung", "Abrechnung nach Firma", "M"]]],
+  ["Diagramme", [
+    ["d-leistung", "Leistung heute", "M"],
+    ["d-temp", "Temperaturen", "M"],
+    ["d-tage", "Verbrauch und Wetter", "L"],
+    ["d-anteil", "Wer verbraucht was", "M"],
+    ["d-abrechnung", "Abrechnung nach Firma", "M"],
+    ["d-kw", "Leistung je Container jetzt", "M"],
+    ["d-ereignisse", "Ereignisse heute je Stunde", "M"],
+    ["d-firmen", "Kosten je Firma", "M"]
+  ]],
   ["Listen", [["l-container", "Container jetzt", "L"], ["l-warn", "Offene Warnungen", "M"], ["l-ereignisse", "Letzte Ereignisse", "M"]]]
 ];
 var KAT = Object.fromEntries(KATALOG.flatMap(([, L2]) => L2.map(([id, t5, g2]) => [id, { t: t5, g: g2 }])));
 var dashStandard = () => DASH_STANDARD.map((id) => ({ id, g: KAT[id].g }));
 var DASH_STANDARD = ["k-leistung", "k-verbrauch", "k-kosten", "k-gespart", "d-leistung", "d-temp", "l-container", "d-tage", "d-anteil", "l-warn"];
 var ZR = [["Tag", "Heute"], ["Woche", "Woche"], ["Monat", "Monat"], ["Jahr", "Jahr"], ["Heizperiode", "Heizperiode"]];
-var OHNE_ZR = ["k-leistung", "k-heizen", "k-warn", "k-aussen", "k-erreichbar", "k-innen", "d-leistung", "d-temp", "l-container", "l-warn", "l-ereignisse"];
+var OHNE_ZR = ["d-kw", "d-ereignisse", "k-leistung", "k-heizen", "k-warn", "k-aussen", "k-erreichbar", "k-innen", "d-leistung", "d-temp", "l-container", "l-warn", "l-ereignisse"];
 var lz = (p4) => p4.d && p4.d.r && p4.d.r.laufzeit || {};
 var eur3 = (x2) => zahl(x2) ? `${de(x2, 2)} €` : "–";
 var kz = (wert2, einh, sub = "") => b2`<div class="ex-kz"><b>${wert2}</b><small>${einh}</small><div class="leise">${sub}</div></div>`;
@@ -6322,6 +6331,14 @@ function kachelInhalt(p4, id, A2) {
       return b2`<div class="glas-panel block">${rangListe(p4, A2)}</div>`;
     case "d-abrechnung":
       return abrechnung(p4, p4.s.exZr || "Monat");
+    case "d-kw":
+      return kwBalken(p4, C2);
+    case "d-ereignisse":
+      return ereignisStunden(p4);
+    case "d-firmen": {
+      const a3 = p4.abDaten(p4.s.exZr || "Monat", "diese", p4.d, 0), F = a3 && a3.firmen;
+      return !F ? b2`<div class="leer">lädt …</div>` : F.length ? b2`<div class="ex-hb">${o5(kkBalken(F.map((f3) => [f3.firma, f3.eur || 0, `${de(f3.eur || 0, 2)} € · ${de(f3.kwh || 0, 0)} kWh`])))}</div>` : b2`<div class="leer">Noch kein Verbrauch</div>`;
+    }
     case "l-container":
       return containerTabelle(p4, C2);
     case "l-warn":
@@ -6331,6 +6348,17 @@ function kachelInhalt(p4, id, A2) {
     default:
       return A;
   }
+}
+function kwBalken(p4, C2) {
+  return C2.length ? b2`<div class="ex-hb">${o5(kkBalken(C2.map((b3) => [b3.name, b3.kw || 0, zahl(b3.kw) ? `${de(b3.kw, 1)} kW` : "–"])))}</div>` : b2`<div class="leer">Keine Container</div>`;
+}
+function ereignisStunden(p4) {
+  const heute2 = String(p_lokal((/* @__PURE__ */ new Date()).toISOString())).slice(0, 10), n4 = Array(24).fill(0);
+  for (const [t5] of lz(p4).protokoll || []) {
+    const l4 = String(p_lokal(t5));
+    if (l4.slice(0, 10) === heute2) n4[+l4.slice(11, 13)] += 1;
+  }
+  return b2`<div class="chart-wrap">${o5(balken("ex-ereignisse", n4, n4.map((_2, h3) => h3 % 6 ? "" : String(h3).padStart(2, "0")), "Ereignisse", 0))}</div><div class="leise">letzte Einträge des Protokolls · Zahl je Stunde</div>`;
 }
 function containerTabelle(p4, C2) {
   return b2`<div class="ex-tab"><table><thead><tr><th>Container</th><th>Zustand</th><th class="n">Ist</th><th class="n">Soll</th><th>Modus</th><th class="n">kW jetzt</th><th>Firma</th></tr></thead>
@@ -6354,6 +6382,7 @@ function leitstandVorlage(p4) {
   return b2`${kopf6(p4, "Betrieb", "Leitstand", b2`<button class="knopf" @click=${() => p4.gehe("uebersicht")}>Karten-Ansicht</button>`)}
     <div class="ex-kpis">${["k-leistung", "k-heizen", "k-warn", "k-aussen", "k-erreichbar", "k-innen"].map((id) => b2`<div class="ex-kpi"><span>${KAT[id].t}</span>${kachelInhalt(p4, id, null)}</div>`)}</div>
     ${karte("Container", `${C2.length} · Zeile antippen öffnet den Container`, containerTabelle(p4, C2))}
+    <div class="ex-zwei">${karte("Leistung je Container", "jetzt", kwBalken(p4, C2))}${karte("Ereignisse heute", "je Stunde", b2`<div class="ex-dw-in">${ereignisStunden(p4)}</div>`)}</div>
     ${karte("Offene Warnungen", String((p4.d.warnungen || []).length), warnTabelle(p4))}
     ${karte("Letzte Ereignisse", "heute", ereignisTabelle(p4, 12), b2`<button class="knopf" @click=${() => p4.gehe("verlauf")}>Alle ›</button>`)}`;
 }
@@ -6509,6 +6538,8 @@ var EXPERTE_CSS = `
 .ex-tab th { text-align: left; font-weight: 600; font-size: 12px; color: var(--ink2); padding: 6px 10px; border-bottom: 1px solid var(--panel-rand); white-space: nowrap; }
 .ex-tab td { padding: 6px 10px; border-bottom: 1px solid var(--panel-rand); white-space: nowrap; } .ex-tab .n { text-align: right; font-variant-numeric: tabular-nums; }
 .ex-tab tbody tr { cursor: pointer; } .ex-tab tbody tr:hover td { background: var(--ex-bg2); } .ex-tab tr:focus-visible { outline: 2px solid var(--ex-prim); }
+.ex-zwei { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.ex-hb { padding: 8px 12px; display: grid; gap: 4px; }
 .ex-mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
 .ex-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 12px; margin-bottom: 12px; }
 .ex-seg { display: inline-flex; border: 1px solid var(--panel-rand); border-radius: 4px; overflow: hidden; } .ex-seg button { padding: 3px 9px; } .ex-seg button.on { background: var(--ex-bg2); font-weight: 600; }
@@ -6525,7 +6556,7 @@ var EXPERTE_CSS = `
 .ex-dw-in { padding: 6px 8px 8px; flex: 1; min-width: 0; } .ex-dw-in > .glas-panel { border: 0 !important; margin: 0 !important; }
 .wurzel.ex .sheet.ex-sheet { left: auto !important; right: 0 !important; top: 46px !important; bottom: 24px !important; width: min(460px, 100%) !important; max-height: none !important;
   border-radius: 0 !important; transform: translateX(100%); } .wurzel.ex .sheet.ex-sheet.an { transform: none; }
-@container (max-width: 1100px) { .ex-dw.g-S { grid-column: span 6; } .ex-dw.g-M { grid-column: span 12; } }
+@container (max-width: 1100px) { .ex-dw.g-S { grid-column: span 6; } .ex-dw.g-M { grid-column: span 12; } .ex-zwei { grid-template-columns: 1fr; } }
 @container (max-width: 760px) {
   .ex-menue { display: inline-block; } .ex-suche, .ex-bs, .ex-pill:not(:first-child) { display: none; } .ex-marke span { display: none; }
   .ex-mitte { grid-template-columns: minmax(0, 1fr); position: relative; }
@@ -7681,7 +7712,7 @@ function einblendungen(s4) {
   return s4;
 }
 var STATISCH = "/baustelle_static";
-var SEITE_VERSION = "0.8.211";
+var SEITE_VERSION = "0.8.212";
 var LIT_SHEETS = ["melden", "leistung", "heizzeit-c", "bedarf", "termin", "lernen", "hz", "heizplan", "az", "ausnahme", "az-neu", ...Object.keys(BAUSTELLE_EINBLENDUNGEN), ...Object.keys(EINRICHTUNG_EINBLENDUNGEN), "np-plug", ...Object.keys(INVENTAR_EINBLENDUNGEN), ...Object.keys(ASSISTENT_EINBLENDUNGEN), ...Object.keys(GERAETE_EINBLENDUNGEN), ...Object.keys(HEIZPERIODE_EINBLENDUNGEN), "kk-katalog", ...Object.keys(UEBERSICHT_EINBLENDUNGEN), "aw-detail", "aw-einstellen"];
 var BaustellePanel = class extends i4 {
   static styles = [r(CSS), r(GLAS_CSS), r(INV_CSS), r(ASSISTENT_CSS), r(CS_CSS), r(WAHL_CSS), r(GERAETE_CSS), r(HEIZPERIODE_CSS), r(GRUNDLAGEN_CSS), r(VERLAUF_DETAIL_CSS), r(BASELINE_CSS), r(WISCHEN_CSS), r(START_STIL), r(EXPERTE_CSS)];

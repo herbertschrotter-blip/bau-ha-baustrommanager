@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.212] – 2026-12-07
+
+- Expertenmodus (Mockup `mockups/experte.html`): mehr Diagramme – im **Leitstand** Leistung je Container (jetzt) und
+  Ereignisse heute je Stunde; im **Dashboard** drei weitere Kacheln: Leistung je Container, Ereignisse heute je Stunde,
+  Kosten je Firma.
+
 ## [0.8.211] – 2026-12-07
 
 - Neu (Etappe L5, Mockup `mockups/einsatz.html`): **Container abziehen** – Einstellungen › Container & Geräte › Inventar ›

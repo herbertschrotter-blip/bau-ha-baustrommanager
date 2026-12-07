@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.8.212",
+    "datum": "2026-12-07",
+    "punkte": [
+      "Expertenmodus (Mockup `mockups/experte.html`): mehr Diagramme – im **Leitstand** Leistung je Container (jetzt) und Ereignisse heute je Stunde; im **Dashboard** drei weitere Kacheln: Leistung je Container, Ereignisse heute je Stunde, Kosten je Firma."
+    ]
+  },
+  {
     "version": "0.8.211",
     "datum": "2026-12-07",
     "punkte": [
